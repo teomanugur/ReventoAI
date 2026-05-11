@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+
+# Sensitive config
+config.js
+.env
+.env.local
+.env*.local
+.mcp.json
+
+# Claude internal
+.claude/
+
+# Netlify build artifacts
+.netlify/
+
+# Dev helper scripts
+fix_*.js
+check_*.js
+
+# Debug/test payloads
+response_body.txt
+response_headers.txt
+wf_wa_payload.json
+wf1_fresh.json
+wf6_fresh.json
+wf6_prompt_current.txt
+wf6_prompt_payload.json
+wf6_update_payload.json
+
+# Build artifacts
+tsconfig.tsbuildinfo
+.next/

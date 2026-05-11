@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+  <title>Randevu Al</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Syne:wght@600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg:      '#0a0a0f',
+            surface: '#12121a',
+            border:  '#1e1e2e',
+            accent:  '#7c5cfc',
+            cyan:    '#00d4ff',
+            muted:   '#6b6b8a',
+            light:   '#e8e8f0',
+          },
+          fontFamily: {
+            sans:    ['Inter','sans-serif'],
+            display: ['Syne','sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body { background: #0a0a0f; color: #e8e8f0; font-family: 'Inter', sans-serif; min-height: 100vh; }
+    body::before {
+      content: ''; position: fixed; top: -25%; right: -15%; width: 55vw; height: 55vw;
+      border-radius: 50%; background: radial-gradient(circle, rgba(124,92,252,0.08) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; bottom: -15%; left: -15%; width: 45vw; height: 45vw;
+      border-radius: 50%; background: radial-gradient(circle, rgba(0,212,255,0.06) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    .page-wrap { position: relative; z-index: 1; }
+
+    .step-card {
+      background: #12121a; border: 1px solid #1e1e2e; border-radius: 18px;
+      transition: all .25s; cursor: pointer; position: relative; overflow: hidden;
+    }
+    .step-card::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit;
+      background: linear-gradient(135deg, rgba(124,92,252,0.07), rgba(0,212,255,0.04));
+      opacity: 0; transition: opacity .25s;
+    }
+    .step-card:hover::after { opacity: 1; }
+    .step-card:hover { border-color: rgba(124,92,252,0.5); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(124,92,252,0.12); }
+    .step-card.selected { border-color: #7c5cfc; background: rgba(124,92,252,0.06); box-shadow: 0 0 0 1px rgba(124,92,252,0.2), 0 8px 24px rgba(124,92,252,0.1); }
+
+    .service-icon-wrap {
+      width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center;
+      justify-content: center; margin: 0 auto 10px; font-size: 26px; flex-shrink: 0;
+      background: linear-gradient(135deg, rgba(124,92,252,0.14), rgba(0,212,255,0.08));
+      border: 1px solid rgba(124,92,252,0.2); transition: all .25s;
+    }
+    .step-card:hover .service-icon-wrap,
+    .step-card.selected .service-icon-wrap {
+      background: linear-gradient(135deg, rgba(124,92,252,0.24), rgba(0,212,255,0.14));
+      border-color: rgba(124,92,252,0.4);
+    }
+
+    .time-btn {
+      background: #12121a; border: 1px solid #1e1e2e; border-radius: 11px;
+      padding: 12px 8px; cursor: pointer; transition: all .2s; font-size: 14px;
+      font-weight: 500; color: #e8e8f0; text-align: center;
+    }
+    .time-btn:hover { border-color: rgba(124,92,252,0.5); background: rgba(124,92,252,0.06); }
+    .time-btn.selected { border-color: #7c5cfc; background: rgba(124,92,252,0.12); color: #a78bfa; box-shadow: 0 0 0 1px rgba(124,92,252,0.2); }
+
+    .date-btn {
+      background: #12121a; border: 1px solid #1e1e2e; border-radius: 14px;
+      padding: 16px 8px; cursor: pointer; transition: all .25s; text-align: center;
+    }
+    .date-btn:hover { border-color: rgba(124,92,252,0.5); transform: translateY(-1px); box-shadow: 0 6px 20px rgba(124,92,252,0.1); }
+    .date-btn.selected { border-color: #7c5cfc; background: rgba(124,92,252,0.08); box-shadow: 0 0 0 1px rgba(124,92,252,0.2); }
+
+    input[type="text"], input[type="tel"] {
+      background: #12121a; border: 1px solid #1e1e2e; border-radius: 12px;
+      color: #e8e8f0; padding: 14px 16px; font-size: 15px; width: 100%;
+      outline: none; transition: all .2s;
+    }
+    input:focus { border-color: rgba(124,92,252,0.6); box-shadow: 0 0 0 3px rgba(124,92,252,0.08); }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #7c5cfc, #00d4ff); color: white; border: none;
+      border-radius: 14px; padding: 15px 28px; font-weight: 600; font-size: 15px;
+      cursor: pointer; width: 100%; transition: all .2s; letter-spacing: 0.01em;
+      box-shadow: 0 4px 20px rgba(124,92,252,0.3);
+    }
+    .btn-primary:hover { opacity: .92; box-shadow: 0 6px 28px rgba(124,92,252,0.4); transform: translateY(-1px); }
+    .btn-primary:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; transform: none; }
+
+    .btn-back { background: transparent; border: 1px solid #1e1e2e; color: #6b6b8a; border-radius: 10px; padding: 10px 20px; font-size: 14px; cursor: pointer; transition: all .2s; }
+    .btn-back:hover { border-color: #3a3a5c; color: #e8e8f0; }
+
+    .step-indicator {
+      width: 30px; height: 30px; border-radius: 50%; background: #1a1a28;
+      border: 1px solid #2a2a40; color: #6b6b8a; font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all .35s;
+    }
+    .step-indicator.active {
+      background: linear-gradient(135deg, #7c5cfc, #00d4ff); border-color: transparent;
+      color: white; box-shadow: 0 0 16px rgba(124,92,252,0.45);
+    }
+    .step-indicator.done { background: rgba(34,197,94,0.15); border-color: rgba(34,197,94,0.35); color: #22c55e; }
+    .step-line { flex: 1; height: 1px; margin: 0 6px; transition: background .35s; background: #1e1e2e; }
+    .step-line.done { background: linear-gradient(90deg, rgba(34,197,94,0.4), rgba(124,92,252,0.35)); }
+
+    .success-icon {
+      width: 80px; height: 80px; background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.2); border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; margin: 0 auto 20px;
+      box-shadow: 0 0 40px rgba(34,197,94,0.12);
+    }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    .fade-in { animation: fadeIn .35s ease; }
+
+    .tab-active { background: linear-gradient(135deg, #7c5cfc, #00d4ff); color: white; box-shadow: 0 2px 12px rgba(124,92,252,0.3); }
+    .tab-inactive { color: #6b6b8a; background: transparent; }
+    .appt-card { background: #12121a; border: 1px solid #1e1e2e; border-radius: 16px; padding: 18px; }
+    .status-badge { font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 20px; }
+
+    .loading-spinner { width: 20px; height: 20px; border: 2px solid rgba(255,255,255,.3); border-top-color: white; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; vertical-align: middle; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<div class="page-wrap max-w-md mx-auto px-4 py-8 min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <div class="text-center mb-7">
+    <div class="inline-flex items-center gap-2 mb-4">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0" style="background:linear-gradient(135deg,#7c5cfc,#00d4ff);box-shadow:0 4px 18px rgba(124,92,252,0.45);">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </div>
+      <span class="font-display text-2xl font-bold tracking-tight">
+        <span style="color:#e8e8f0;">Revento</span><span style="background:linear-gradient(135deg,#a78bfa,#00d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">AI</span>
+      </span>
+    </div>
+    <h1 class="font-display text-xl font-semibold text-light mb-1">Online Randevu</h1>
+    <p class="text-muted text-sm">Birkaç adımda randevunuzu oluşturun</p>
+  </div>
+
+  <!-- Tab Navigation -->
+  <div class="flex gap-1 p-1 mb-6" style="background:#12121a;border:1px solid #1e1e2e;border-radius:12px;">
+    <button id="tabBooking" onclick="switchTab('booking')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all tab-active">Randevu Al</button>
+    <button id="tabMine" onclick="switchTab('mine')" class="flex-1 py-2 text-sm font-medium rounded-lg transition-all tab-inactive">Randevularım</button>
+  </div>
+
+  <!-- Booking Section -->
+  <div id="sectionBooking" class="flex flex-col flex-1">
+
+  <!-- Progress -->
+  <div id="progressBar" class="flex items-center mb-8 px-1">
+    <div class="step-indicator active" id="si1">1</div>
+    <div class="step-line" id="sl1"></div>
+    <div class="step-indicator" id="si2">2</div>
+    <div class="step-line" id="sl2"></div>
+    <div class="step-indicator" id="si3">3</div>
+    <div class="step-line" id="sl3"></div>
+    <div class="step-indicator" id="si4">4</div>
+  </div>
+
+  <!-- Steps Container -->
+  <div class="flex-1">
+
+    <!-- Step 1: Hizmet Seç -->
+    <div id="step1" class="fade-in">
+      <h2 class="font-display text-xl font-semibold text-light mb-1">Hangi hizmeti almak istersiniz?</h2>
+      <p class="text-muted text-sm mb-6">Lütfen bir hizmet seçin</p>
+      <div id="serviceGrid" class="grid grid-cols-2 gap-3"></div>
+    </div>
+
+    <!-- Step 2: Gün Seç -->
+    <div id="step2" class="fade-in hidden">
+      <h2 class="font-display text-xl font-semibold text-light mb-1">Hangi gün size uygun?</h2>
+      <p class="text-muted text-sm mb-6">Müsait günleri görüyorsunuz</p>
+      <div id="dateGrid" class="grid grid-cols-3 gap-3"></div>
+      <!-- Waitlist Panel -->
+      <div id="waitlistPanel" class="hidden fade-in mt-4">
+        <div class="p-5" style="background:#12121a;border:1px solid rgba(124,92,252,0.25);border-radius:16px;">
+          <div class="text-center mb-5">
+            <div class="text-3xl mb-2">🔔</div>
+            <h3 class="font-semibold text-light mb-1">Bekleme Listesi</h3>
+            <p class="text-muted text-sm" id="wlSubtitle">Slot açıldığında size bildirim göndereceğiz</p>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-sm text-muted mb-2">Telefon Numarası</label>
+              <input type="tel" id="wlPhone" placeholder="05xx xxx xx xx" maxlength="20">
+            </div>
+            <div id="wlError" class="text-red-400 text-sm hidden"></div>
+            <button class="btn-primary" id="wlSubmitBtn" onclick="submitWaitlist()">
+              <span id="wlSubmitLabel">Listeye Ekle</span>
+            </button>
+            <button class="btn-back w-full" onclick="hideWaitlistForm()">← Geri</button>
+          </div>
+        </div>
+      </div>
+      <div class="mt-6" id="step2Back"><button class="btn-back" onclick="goTo(1)">← Geri</button></div>
+    </div>
+
+    <!-- Step 3: Saat Seç -->
+    <div id="step3" class="fade-in hidden">
+      <h2 class="font-display text-xl font-semibold text-light mb-1">Saat seçin</h2>
+      <p class="text-muted text-sm mb-6" id="step3DateLabel"></p>
+      <div id="timeGrid" class="grid grid-cols-3 gap-3"></div>
+      <div class="mt-6"><button class="btn-back" onclick="goTo(2)">← Geri</button></div>
+    </div>
+
+    <!-- Step 4: Bilgiler -->
+    <div id="step4" class="fade-in hidden">
+      <h2 class="font-display text-xl font-semibold text-light mb-1">Bilgilerinizi girin</h2>
+      <p class="text-muted text-sm mb-6">Randevunuzu onaylamak için</p>
+
+      <!-- Özet -->
+      <div class="p-5 mb-6" style="background:linear-gradient(135deg,#13131e,#0f0f1a);border:1px solid #252535;border-radius:16px;">
+        <div class="flex justify-between text-sm mb-2">
+          <span class="text-muted">Hizmet</span>
+          <span class="text-light font-medium" id="summaryService"></span>
+        </div>
+        <div class="flex justify-between text-sm mb-2">
+          <span class="text-muted">Tarih</span>
+          <span class="text-light font-medium" id="summaryDate"></span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-muted">Saat</span>
+          <span class="text-light font-medium" id="summaryTime"></span>
+        </div>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm text-muted mb-2">Ad Soyad *</label>
+          <input type="text" id="inputName" placeholder="Örn: Ayşe Yılmaz" maxlength="80">
+        </div>
+        <div>
+          <label class="block text-sm text-muted mb-2">Telefon *</label>
+          <input type="tel" id="inputPhone" placeholder="+90 555 000 00 00" maxlength="20">
+        </div>
+        <div id="formError" class="text-red-400 text-sm hidden"></div>
+        <button class="btn-primary mt-2" id="submitBtn" onclick="submitBooking()">
+          <span id="submitLabel">Randevu Oluştur</span>
+        </button>
+      </div>
+      <div class="mt-4"><button class="btn-back" onclick="goTo(3)">← Geri</button></div>
+    </div>
+
+    <!-- Step 5: Başarı -->
+    <div id="step5" class="fade-in hidden text-center py-4">
+      <div class="success-icon">
+        <svg width="32" height="32" fill="none" viewBox="0 0 24 24" stroke="#22c55e" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+        </svg>
+      </div>
+      <h2 class="font-display text-2xl font-semibold text-light mb-2">Randevunuz Oluşturuldu!</h2>
+      <p class="text-muted text-sm mb-6">Sizi bekliyoruz</p>
+
+      <div class="p-5 mb-8 text-left" style="background:linear-gradient(135deg,#0d1a12,#0a0f0d);border:1px solid rgba(34,197,94,0.2);border-radius:16px;box-shadow:0 4px 30px rgba(34,197,94,0.06);">
+        <div class="flex items-center gap-3 mb-4">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0" style="background:rgba(34,197,94,0.12)">
+            <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="#22c55e" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </div>
+          <div>
+            <div class="text-sm text-muted">Hizmet</div>
+            <div class="font-semibold text-light" id="successService"></div>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <div class="text-xs text-muted mb-1">Tarih</div>
+            <div class="font-medium text-light" id="successDate"></div>
+          </div>
+          <div>
+            <div class="text-xs text-muted mb-1">Saat</div>
+            <div class="font-medium text-light" id="successTime"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rounded-12 p-4 mb-6" style="background:#12121a;border:1px solid #1e1e2e;border-radius:12px;">
+        <p class="text-muted text-sm mb-3">Başka yardımcı olabileceğimiz bir konu var mı?</p>
+        <a id="whatsappBtn" href="#" target="_blank"
+           class="inline-flex items-center gap-2 px-5 py-3 rounded-xl font-medium text-sm"
+           style="background:rgba(37,211,102,0.12);color:#25D366;border:1px solid rgba(37,211,102,0.2);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+          WhatsApp'tan Yazın
+        </a>
+      </div>
+
+      <button class="btn-back w-full" onclick="resetBooking()">Yeni Randevu Al</button>
+    </div>
+
+  </div><!-- /flex-1 -->
+  </div><!-- /sectionBooking -->
+
+  <!-- My Appointments Section -->
+  <div id="sectionMine" class="flex-1 hidden fade-in">
+
+    <!-- Lookup Form -->
+    <div id="mineLookup">
+      <h2 class="font-display text-xl font-semibold text-light mb-1">Randevularım</h2>
+      <p class="text-muted text-sm mb-6">Telefon numaranızı girerek randevularınızı görüntüleyin</p>
+      <div class="space-y-4">
+        <div>
+          <label class="block text-sm text-muted mb-2">Ad Soyad</label>
+          <input type="text" id="mineNameInput" placeholder="Örn: Ayşe Yılmaz" maxlength="80">
+        </div>
+        <div>
+          <label class="block text-sm text-muted mb-2">Telefon Numarası *</label>
+          <input type="tel" id="minePhoneInput" placeholder="05xx xxx xx xx" maxlength="20">
+        </div>
+        <div id="mineLookupError" class="text-red-400 text-sm hidden"></div>
+        <button class="btn-primary" id="mineLookupBtn" onclick="lookupAppointments()">
+          <span id="mineLookupLabel">Randevularımı Göster</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Results -->
+    <div id="mineResults" class="hidden fade-in">
+      <div class="flex items-center gap-3 mb-6">
+        <button onclick="showMineLookup()" class="btn-back">← Geri</button>
+        <div>
+          <div class="font-semibold text-light" id="mineCustomerName"></div>
+          <div class="text-muted text-sm" id="mineCustomerPhone"></div>
+        </div>
+      </div>
+      <div id="mineApptList" class="space-y-3"></div>
+    </div>
+
+  </div><!-- /sectionMine -->
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
+const BUSINESS_ID   = '11111111-1111-1111-1111-111111111111';
+const WA_NUMBER     = '905051073307'; // İşletmenin WhatsApp numarası (ülke kodu dahil)
+
+let SERVICES = [
+  { id: 'kalici-makyaj', name: 'Kalıcı Makyaj',    icon: '💄', duration_minutes: 120 },
+  { id: 'yuz-bakimi',    name: 'Yüz Bakımı',        icon: '✨', duration_minutes: 60 },
+  { id: 'kas-alimi',     name: 'Kaş Alımı',         icon: '🌿', duration_minutes: 30 },
+  { id: 'kirpik',        name: 'Kirpik Lifting',    icon: '👁️', duration_minutes: 60 },
+  { id: 'cilt-bakimi',   name: 'Cilt Bakımı',       icon: '💆', duration_minutes: 60 },
+];
+
+// ─── URL PARAMS (DM yönlendirmesi: ?lid=lead_id&sub=subscriber_id) ───────────
+const _urlP           = new URLSearchParams(window.location.search);
+const LINK_LEAD_ID    = _urlP.get('lid') || null;
+const LINK_SUB_ID     = _urlP.get('sub') || null;
+
+// ─── SUPABASE ─────────────────────────────────────────────────────────────────
+const db = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+
+// ─── STATE ────────────────────────────────────────────────────────────────────
+let state = {
+  step:           1,
+  slots:          [],
+  allSlots:       [],
+  service:        null,
+  date:           null,
+  slot:           null,
+  waitlistDate:   null,
+  myAppointments: [],
+};
+
+// ─── UTILITIES ────────────────────────────────────────────────────────────────
+const DAYS_TR    = ['Paz','Pzt','Sal','Çar','Per','Cum','Cmt'];
+const MONTHS_TR  = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+
+function fmtDateFull(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return `${d.getDate()} ${MONTHS_TR[d.getMonth()]} ${DAYS_TR[d.getDay()]}`;
+}
+
+function fmtDateShort(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return { day: d.getDate(), month: MONTHS_TR[d.getMonth()], weekday: DAYS_TR[d.getDay()] };
+}
+
+function fmtTime(timeStr) {
+  return timeStr.substring(0, 5);
+}
+
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+async function init() {
+  const today = todayStr();
+  const { data, error } = await db
+    .from('availability_slots')
+    .select('*')
+    .eq('business_id', BUSINESS_ID)
+    .gte('date', today)
+    .order('date')
+    .order('start_time');
+
+  if (error) {
+    console.error('Slots fetch error:', error);
+    state.slots = [];
+    state.allSlots = [];
+  } else {
+    const now = Date.now();
+    const future = (data || []).filter(s =>
+      new Date(s.date + 'T' + s.start_time).getTime() > now
+    );
+    state.allSlots = future;
+    state.slots = future.filter(s => s.status === 'available');
+  }
+
+  const { data: svcData } = await db
+    .from('services')
+    .select('*')
+    .eq('business_id', BUSINESS_ID)
+    .order('created_at');
+  if (svcData && svcData.length > 0) SERVICES = svcData;
+
+  renderServices();
+}
+
+// ─── STEP NAVIGATION ──────────────────────────────────────────────────────────
+function goTo(step) {
+  document.getElementById('step' + state.step).classList.add('hidden');
+  state.step = step;
+  const el = document.getElementById('step' + step);
+  el.classList.remove('hidden');
+  el.classList.add('fade-in');
+  updateProgress(step);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function updateProgress(step) {
+  for (let i = 1; i <= 4; i++) {
+    const si = document.getElementById('si' + i);
+    si.className = 'step-indicator';
+    if (i < step) si.classList.add('done');
+    else if (i === step) si.classList.add('active');
+  }
+  for (let i = 1; i <= 3; i++) {
+    const sl = document.getElementById('sl' + i);
+    sl.className = 'step-line';
+    if (i < step) sl.classList.add('done');
+  }
+  document.getElementById('progressBar').style.display = step === 5 ? 'none' : 'flex';
+}
+
+// ─── STEP 1: SERVICES ─────────────────────────────────────────────────────────
+function renderServices() {
+  const grid = document.getElementById('serviceGrid');
+  grid.innerHTML = SERVICES.map(s => `
+    <div class="step-card p-4 flex flex-col items-center text-center" onclick="selectService('${s.id}')">
+      <div class="service-icon-wrap">${s.icon}</div>
+      <span class="text-sm font-semibold text-light leading-tight mb-1">${s.name}</span>
+      ${s.duration_minutes ? `<span class="text-xs" style="color:#6b6b8a;">${s.duration_minutes} dk</span>` : ''}
+      ${s.price ? `<span class="text-xs font-bold mt-1" style="color:#a78bfa;">${Number(s.price).toLocaleString('tr-TR')} ₺</span>` : ''}
+    </div>
+  `).join('');
+}
+
+function selectService(id) {
+  state.service = SERVICES.find(s => s.id === id);
+  // Highlight
+  document.querySelectorAll('#serviceGrid .step-card').forEach((el, i) => {
+    el.classList.toggle('selected', SERVICES[i].id === id);
+  });
+  setTimeout(() => {
+    renderDates();
+    goTo(2);
+  }, 150);
+}
+
+// ─── SLOT DURATION CHECK ──────────────────────────────────────────────────────
+function hasEnoughSlots(startSlot, daySlots, durationMinutes) {
+  const startMs = new Date('2000-01-01T' + startSlot.start_time).getTime();
+  const endMs   = startMs + durationMinutes * 60000;
+  const covering = daySlots
+    .filter(s => {
+      const sS = new Date('2000-01-01T' + s.start_time).getTime();
+      return sS >= startMs && sS < endMs;
+    })
+    .sort((a, b) => a.start_time.localeCompare(b.start_time));
+  let covered = startMs;
+  for (const s of covering) {
+    const sS = new Date('2000-01-01T' + s.start_time).getTime();
+    const sE = new Date('2000-01-01T' + s.end_time).getTime();
+    if (sS > covered) return false;
+    covered = Math.max(covered, sE);
+  }
+  return covered >= endMs;
+}
+
+// ─── STEP 2: DATES ────────────────────────────────────────────────────────────
+function renderDates(selectedDate = null) {
+  const duration = state.service?.duration_minutes || 60;
+  const availableDates = [...new Set(
+    state.slots
+      .filter(s => {
+        const daySlots = state.slots.filter(d => d.date === s.date);
+        return hasEnoughSlots(s, daySlots, duration);
+      })
+      .map(s => s.date)
+  )];
+  const allDates = [...new Set(state.allSlots.map(s => s.date))].sort();
+  const fullDates = allDates.filter(d => !availableDates.includes(d));
+  const grid = document.getElementById('dateGrid');
+
+  if (allDates.length === 0) {
+    grid.innerHTML = `<div class="col-span-3 text-center py-6">
+      <p class="text-muted text-sm mb-4">Şu an müsait randevu bulunmuyor.</p>
+      <button onclick="showWaitlistForm(null)" class="btn-primary" style="width:auto;padding:12px 24px;font-size:14px;">
+        🔔 Bekleme Listesine Ekle
+      </button>
+      <p class="text-xs mt-3" style="color:#6b6b8a;">Slot açıldığında sizi haberdar edelim</p>
+    </div>`;
+    return;
+  }
+
+  grid.innerHTML = allDates.map(d => {
+    const f = fmtDateShort(d);
+    const isFull = fullDates.includes(d);
+    const sel = !isFull && d === selectedDate ? 'selected' : '';
+    if (isFull) {
+      return `
+        <div class="date-btn" style="opacity:0.55;cursor:pointer;" onclick="showWaitlistForm('${d}')">
+          <div class="text-xs text-muted mb-1">${f.weekday}</div>
+          <div class="text-2xl font-bold" style="color:#888">${f.day}</div>
+          <div class="text-xs text-muted mt-1">${f.month}</div>
+          <div style="font-size:10px;color:#7c5cfc;margin-top:5px;">🔔 Dolu</div>
+        </div>
+      `;
+    }
+    return `
+      <div class="date-btn ${sel}" onclick="selectDate('${d}')">
+        <div class="text-xs text-muted mb-1">${f.weekday}</div>
+        <div class="text-2xl font-bold text-light">${f.day}</div>
+        <div class="text-xs text-muted mt-1">${f.month}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function selectDate(date) {
+  state.date = date;
+  renderDates(date);
+  setTimeout(() => {
+    renderTimes(date);
+    goTo(3);
+  }, 150);
+}
+
+// ─── STEP 3: TIMES ────────────────────────────────────────────────────────────
+function renderTimes(date) {
+  const daySlots    = state.slots.filter(s => s.date === date);
+  const duration    = state.service?.duration_minutes || 60;
+  const validStarts = daySlots.filter(s => hasEnoughSlots(s, daySlots, duration));
+  const grid = document.getElementById('timeGrid');
+  document.getElementById('step3DateLabel').textContent = fmtDateFull(date);
+
+  grid.innerHTML = validStarts.length === 0
+    ? `<p style="color:#6b6b8a;text-align:center;grid-column:1/-1;padding:20px 0;">Bu tarihte uygun slot bulunamadı.</p>`
+    : validStarts.map(s => `
+        <button class="time-btn" onclick="selectTime('${s.id}')">
+          ${fmtTime(s.start_time)}
+        </button>
+      `).join('');
+}
+
+function selectTime(slotId) {
+  state.slot = state.slots.find(s => s.id === slotId);
+  document.querySelectorAll('#timeGrid .time-btn').forEach(btn => {
+    btn.classList.toggle('selected', btn.onclick.toString().includes(slotId));
+  });
+  // Fill summary
+  document.getElementById('summaryService').textContent = state.service.name;
+  document.getElementById('summaryDate').textContent = fmtDateFull(state.date);
+  document.getElementById('summaryTime').textContent = fmtTime(state.slot.start_time);
+  setTimeout(() => goTo(4), 150);
+}
+
+// ─── STEP 4: SUBMIT ───────────────────────────────────────────────────────────
+async function submitBooking() {
+  const name  = document.getElementById('inputName').value.trim();
+  const phone = document.getElementById('inputPhone').value.trim();
+  const errEl = document.getElementById('formError');
+
+  errEl.classList.add('hidden');
+
+  if (!name) { showError('Lütfen adınızı ve soyadınızı girin.'); return; }
+  if (!phone) { showError('Lütfen telefon numaranızı girin.'); return; }
+
+  const btn = document.getElementById('submitBtn');
+  const lbl = document.getElementById('submitLabel');
+  btn.disabled = true;
+  lbl.innerHTML = '<span class="loading-spinner"></span>';
+
+  try {
+    // Lead upsert with channel:'booking_page' — excluded from Potansiyel Müşteriler in dashboard
+    const lead_id = await upsertLead(name, phone);
+
+    // Create appointment
+    const { data: apptData, error: apptErr } = await db
+      .from('appointments')
+      .insert({
+        lead_id:  lead_id,
+        slot_id:  state.slot.id,
+        service:  state.service.name,
+        status:   'scheduled',
+      })
+      .select()
+      .single();
+
+    if (apptErr) throw apptErr;
+
+    // 3. Hizmet süresi boyunca tüm kapsanan slotları blokla
+    const durationMin = state.service?.duration_minutes || 60;
+    const svcStart = new Date('2000-01-01T' + state.slot.start_time);
+    const svcEnd   = new Date(svcStart.getTime() + durationMin * 60000);
+    const endTimeStr = svcEnd.toTimeString().substring(0, 8);
+    await db
+      .from('availability_slots')
+      .update({ status: 'booked', appointment_id: apptData.id })
+      .eq('business_id', BUSINESS_ID)
+      .eq('date', state.slot.date)
+      .eq('status', 'available')
+      .gte('start_time', state.slot.start_time)
+      .lt('start_time', endTimeStr);
+
+    // Update agent_sessions if came from DM link
+    if (LINK_SUB_ID && apptData?.id) {
+      await db.from('agent_sessions')
+        .update({ appointment_id: apptData.id, updated_at: new Date().toISOString() })
+        .eq('subscriber_id', LINK_SUB_ID);
+    }
+
+    // Rebook: müşteri tablosunu güncelle (sayaç + tarih sıfırlama)
+    if (LINK_LEAD_ID) {
+      const { data: leadData } = await db.from('leads').select('name,phone').eq('id', LINK_LEAD_ID).single();
+      if (leadData && leadData.phone) {
+        const { data: existing } = await db.from('customers')
+          .select('id,appointment_count').eq('phone', leadData.phone).eq('business_id', BUSINESS_ID).limit(1);
+        if (existing && existing.length > 0) {
+          const newCount = (existing[0].appointment_count || 1) + 1;
+          await db.from('customers').update({
+            last_appointment_date: state.slot.date,
+            last_service_name: state.service.name,
+            rebooked: true,
+            rebooked_at: new Date().toISOString(),
+            appointment_count: newCount,
+          }).eq('id', existing[0].id);
+        }
+      }
+    }
+
+    // Customers tablosuna phone yaz — WF5 lifecycle mesajları için gerekli
+    try {
+      const { data: existCust } = await db.from('customers')
+        .select('id').eq('lead_id', lead_id).limit(1);
+      if (existCust && existCust.length > 0) {
+        await db.from('customers').update({ phone }).eq('id', existCust[0].id);
+      } else {
+        await db.from('customers').insert({
+          business_id:          BUSINESS_ID,
+          lead_id,
+          name,
+          phone,
+          last_appointment_date: state.slot.date,
+          last_service_name:    state.service.name,
+          lifecycle_status:     'active',
+          appointment_count:    1,
+        });
+      }
+    } catch(e) {}
+
+    // 4. Show success
+    document.getElementById('successService').textContent = state.service.name;
+    document.getElementById('successDate').textContent    = fmtDateFull(state.date);
+    document.getElementById('successTime').textContent    = fmtTime(state.slot.start_time);
+
+    const waMsg = encodeURIComponent(
+      `Merhaba! ${state.service.name} için ${fmtDateFull(state.date)} ${fmtTime(state.slot.start_time)} randevumu oluşturtum. Başka sorum var.`
+    );
+    document.getElementById('whatsappBtn').href = `https://wa.me/${WA_NUMBER}?text=${waMsg}`;
+
+    // Randevu onay WA mesajı — fire and forget
+    fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-booking-confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone,
+        name,
+        service_name: state.service.name,
+        date_str: fmtDateFull(state.date),
+        time_str: fmtTime(state.slot.start_time)
+      })
+    }).catch(() => {});
+
+    goTo(5);
+
+  } catch (err) {
+    console.error('Booking error:', err);
+    const msg = err?.message || err?.details || JSON.stringify(err) || 'Bilinmeyen hata';
+    showError('Hata: ' + msg);
+    btn.disabled = false;
+    lbl.textContent = 'Randevu Oluştur';
+  }
+}
+
+
+function normalizePhone(p) {
+  p = String(p || '').replace(/\D/g, '');
+  if (p.startsWith('90')) return p;
+  if (p.startsWith('0'))  return '9' + p;
+  return '90' + p;
+}
+
+async function upsertLead(name, phone) {
+  phone = normalizePhone(phone);
+
+  if (LINK_LEAD_ID) {
+    await db.from('leads')
+      .update({ name, phone, service_interest: state.service.name, lead_status: 'appointment_created' })
+      .eq('id', LINK_LEAD_ID);
+    return LINK_LEAD_ID;
+  }
+
+  const { data: existing } = await db
+    .from('leads')
+    .select('id')
+    .eq('phone', phone)
+    .eq('business_id', BUSINESS_ID)
+    .limit(1);
+
+  if (existing && existing.length > 0) {
+    await db.from('leads')
+      .update({ name, service_interest: state.service.name, lead_status: 'appointment_created' })
+      .eq('id', existing[0].id);
+    return existing[0].id;
+  }
+
+  const { data: newLead, error } = await db
+    .from('leads')
+    .insert({
+      business_id:      BUSINESS_ID,
+      name,
+      phone,
+      channel:          'booking_page',
+      service_interest: state.service.name,
+      lead_status:      'appointment_created',
+      last_message:     `Randevu talebi: ${state.service.name}`,
+    })
+    .select('id')
+    .single();
+
+  if (error) throw error;
+  return newLead.id;
+}
+
+function showError(msg) {
+  const el = document.getElementById('formError');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+// ─── RESET ────────────────────────────────────────────────────────────────────
+function resetBooking() {
+  state.service = null;
+  state.date    = null;
+  state.slot    = null;
+  document.getElementById('inputName').value  = '';
+  document.getElementById('inputPhone').value = '';
+  document.getElementById('submitBtn').disabled = false;
+  document.getElementById('submitLabel').textContent = 'Randevu Oluştur';
+  document.getElementById('formError').classList.add('hidden');
+  goTo(1);
+  // Re-fetch slots in case some were booked
+  init();
+}
+
+// ─── TAB SWITCHING ────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  const isBooking = tab === 'booking';
+  document.getElementById('sectionBooking').classList.toggle('hidden', !isBooking);
+  document.getElementById('sectionMine').classList.toggle('hidden', isBooking);
+  document.getElementById('tabBooking').className = 'flex-1 py-2 text-sm font-semibold rounded-lg transition-all ' + (isBooking ? 'tab-active' : 'tab-inactive');
+  document.getElementById('tabMine').className = 'flex-1 py-2 text-sm font-medium rounded-lg transition-all ' + (!isBooking ? 'tab-active' : 'tab-inactive');
+}
+
+// ─── PHONE NORMALIZATION ──────────────────────────────────────────────────────
+function phoneVariants(raw) {
+  let p = raw.replace(/[\s\-\(\)]/g, '');
+  if (p.startsWith('+')) p = p.slice(1);
+  if (p.startsWith('90') && p.length === 12) p = p.slice(2);
+  else if (p.startsWith('0') && p.length === 11) p = p.slice(1);
+  return [p, '0' + p, '90' + p, '+90' + p];
+}
+
+// ─── MY APPOINTMENTS ──────────────────────────────────────────────────────────
+function showMineLookup() {
+  document.getElementById('mineLookup').classList.remove('hidden');
+  document.getElementById('mineResults').classList.add('hidden');
+}
+
+async function lookupAppointments() {
+  const phone = document.getElementById('minePhoneInput').value.trim();
+  const errEl  = document.getElementById('mineLookupError');
+  errEl.classList.add('hidden');
+
+  if (!phone) {
+    errEl.textContent = 'Lütfen telefon numaranızı girin.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const btn = document.getElementById('mineLookupBtn');
+  const lbl = document.getElementById('mineLookupLabel');
+  btn.disabled = true;
+  lbl.innerHTML = '<span class="loading-spinner"></span>';
+
+  try {
+    const variants = phoneVariants(phone);
+
+    const { data: leads } = await db.from('leads')
+      .select('id,name,phone')
+      .eq('business_id', BUSINESS_ID)
+      .in('phone', variants);
+
+    if (!leads || leads.length === 0) {
+      errEl.textContent = 'Bu telefon numarasına ait randevu bulunamadı.';
+      errEl.classList.remove('hidden');
+      btn.disabled = false;
+      lbl.textContent = 'Randevularımı Göster';
+      return;
+    }
+
+    const leadIds = leads.map(l => l.id);
+    const { data: appts } = await db.from('appointments')
+      .select('id,service,status,slot_id,created_at')
+      .in('lead_id', leadIds)
+      .order('created_at', { ascending: false });
+
+    if (!appts || appts.length === 0) {
+      errEl.textContent = 'Henüz randevunuz bulunmuyor.';
+      errEl.classList.remove('hidden');
+      btn.disabled = false;
+      lbl.textContent = 'Randevularımı Göster';
+      return;
+    }
+
+    const slotIds = [...new Set(appts.map(a => a.slot_id).filter(Boolean))];
+    const { data: slots } = await db.from('availability_slots')
+      .select('id,date,start_time')
+      .in('id', slotIds);
+
+    const slotMap = {};
+    (slots || []).forEach(s => { slotMap[s.id] = s; });
+
+    const enriched = appts.map(a => ({ ...a, slot: slotMap[a.slot_id] || null }));
+
+    const nameInput = document.getElementById('mineNameInput').value.trim();
+    document.getElementById('mineCustomerName').textContent = nameInput || leads[0].name || 'Müşteri';
+    document.getElementById('mineCustomerPhone').textContent = phone;
+    state.myAppointments = enriched;
+    renderAppointments(enriched);
+
+    document.getElementById('mineLookup').classList.add('hidden');
+    document.getElementById('mineResults').classList.remove('hidden');
+
+  } catch(e) {
+    errEl.textContent = 'Bir hata oluştu, lütfen tekrar deneyin.';
+    errEl.classList.remove('hidden');
+  }
+
+  btn.disabled = false;
+  lbl.textContent = 'Randevularımı Göster';
+}
+
+const STATUS_META = {
+  scheduled:             { text: 'Yaklaşan',           color: '#a78bfa', bg: 'rgba(124,92,252,0.12)' },
+  confirmed:             { text: 'Onaylandı',           color: '#22c55e', bg: 'rgba(34,197,94,0.12)'  },
+  completed:             { text: 'Tamamlandı',          color: '#6b6b8a', bg: 'rgba(107,107,138,0.12)'},
+  cancelled_by_customer: { text: 'İptal Edildi',        color: '#ef4444', bg: 'rgba(239,68,68,0.10)'  },
+  cancelled_by_business: { text: 'İşletme İptal Etti', color: '#f59e0b', bg: 'rgba(245,158,11,0.10)' },
+  no_show:               { text: 'Katılmadı',           color: '#6b6b8a', bg: 'rgba(107,107,138,0.12)'},
+};
+
+function renderAppointments(appts) {
+  const list = document.getElementById('mineApptList');
+  if (!appts.length) {
+    list.innerHTML = '<p class="text-muted text-sm text-center py-8">Randevu bulunamadı.</p>';
+    return;
+  }
+  list.innerHTML = appts.map(a => {
+    const st = STATUS_META[a.status] || { text: a.status, color: '#6b6b8a', bg: 'rgba(107,107,138,0.12)' };
+    const canCancel = ['scheduled', 'confirmed'].includes(a.status);
+    const dateStr = a.slot ? fmtDateFull(a.slot.date) : '—';
+    const timeStr = a.slot ? fmtTime(a.slot.start_time) : '—';
+    return `
+      <div class="appt-card" id="appt-${a.id}">
+        <div class="flex items-start justify-between mb-3">
+          <span class="font-semibold text-light text-sm">${a.service}</span>
+          <span class="status-badge" style="color:${st.color};background:${st.bg};">${st.text}</span>
+        </div>
+        <div class="flex gap-4 text-sm" style="color:#9898b8;">
+          <span>📅 ${dateStr}</span>
+          <span>🕐 ${timeStr}</span>
+        </div>
+        ${canCancel ? `<div id="cancelArea-${a.id}">
+          <button onclick="confirmCancel('${a.id}')"
+            class="mt-3 w-full py-2 rounded-lg text-sm font-medium transition-all"
+            style="border:1px solid rgba(239,68,68,0.3);color:#ef4444;background:rgba(239,68,68,0.05);">
+            Randevuyu İptal Et
+          </button>
+        </div>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function confirmCancel(apptId) {
+  document.getElementById('cancelArea-' + apptId).innerHTML = `
+    <div class="mt-3 p-3 rounded-lg" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);">
+      <p class="text-sm mb-3" style="color:#fca5a5;">Randevunuzu iptal etmek istediğinizden emin misiniz?</p>
+      <div class="flex gap-2">
+        <button id="confirmCancelBtn-${apptId}" onclick="cancelAppointment('${apptId}')"
+          class="flex-1 py-2 rounded-lg text-sm font-semibold" style="background:#ef4444;color:white;">
+          Evet, İptal Et
+        </button>
+        <button onclick="dismissCancel('${apptId}')"
+          class="flex-1 py-2 rounded-lg text-sm font-medium" style="border:1px solid #1e1e2e;color:#6b6b8a;">
+          Vazgeç
+        </button>
+      </div>
+    </div>`;
+}
+
+function dismissCancel(apptId) {
+  document.getElementById('cancelArea-' + apptId).innerHTML = `
+    <button onclick="confirmCancel('${apptId}')"
+      class="mt-3 w-full py-2 rounded-lg text-sm font-medium transition-all"
+      style="border:1px solid rgba(239,68,68,0.3);color:#ef4444;background:rgba(239,68,68,0.05);">
+      Randevuyu İptal Et
+    </button>`;
+}
+
+async function cancelAppointment(apptId) {
+  const btn = document.getElementById('confirmCancelBtn-' + apptId);
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+
+  try {
+    await db.from('appointments')
+      .update({ status: 'cancelled_by_customer' })
+      .eq('id', apptId);
+
+    await db.from('availability_slots')
+      .update({ status: 'available', appointment_id: null })
+      .eq('appointment_id', apptId);
+
+    // Trigger waitlist notifier — fire and forget
+    const wlAppt = state.myAppointments.find(a => a.id === apptId);
+    if (wlAppt?.slot_id) {
+      const slotDate = wlAppt.starts_at ? wlAppt.starts_at.split('T')[0] : null;
+      fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-waitlist-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slot_id: wlAppt.slot_id, service_name: wlAppt.service, slot_date: slotDate })
+      }).catch(() => {});
+    }
+
+    // Update card in-place — no refetch needed
+    const card = document.getElementById('appt-' + apptId);
+    const badge = card.querySelector('.status-badge');
+    const st = STATUS_META['cancelled_by_customer'];
+    badge.textContent = st.text;
+    badge.style.color = st.color;
+    badge.style.background = st.bg;
+    document.getElementById('cancelArea-' + apptId).remove();
+
+  } catch(e) {
+    const area = document.getElementById('cancelArea-' + apptId);
+    if (area) area.innerHTML = '<p class="text-red-400 text-sm mt-2">Hata oluştu, tekrar deneyin.</p>';
+  }
+}
+
+// ─── WAITLIST ─────────────────────────────────────────────────────────────────
+function showWaitlistForm(date = null) {
+  state.waitlistDate = date;
+  const subtitle = document.getElementById('wlSubtitle');
+  if (subtitle) {
+    if (date) {
+      const f = fmtDateShort(date);
+      subtitle.textContent = `${f.day} ${f.month} için slot açılınca bildirim alacaksınız`;
+    } else {
+      subtitle.textContent = 'Slot açıldığında size bildirim göndereceğiz';
+    }
+  }
+  document.getElementById('dateGrid').classList.add('hidden');
+  document.getElementById('step2Back').classList.add('hidden');
+  document.getElementById('waitlistPanel').classList.remove('hidden');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function hideWaitlistForm() {
+  document.getElementById('waitlistPanel').classList.add('hidden');
+  document.getElementById('step2Back').classList.remove('hidden');
+  document.getElementById('dateGrid').classList.remove('hidden');
+}
+
+async function submitWaitlist() {
+  const phone = document.getElementById('wlPhone').value.trim();
+  const errEl = document.getElementById('wlError');
+  errEl.classList.add('hidden');
+
+  if (!phone) {
+    errEl.textContent = 'Lütfen telefon numaranızı girin.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  const btn = document.getElementById('wlSubmitBtn');
+  const lbl = document.getElementById('wlSubmitLabel');
+  btn.disabled = true;
+  lbl.innerHTML = '<span class="loading-spinner"></span>';
+
+  try {
+    let lead_id = null;
+    if (LINK_LEAD_ID) {
+      lead_id = LINK_LEAD_ID;
+      await db.from('leads').update({ phone: normalizePhone(phone) }).eq('id', LINK_LEAD_ID);
+    } else {
+      const variants = phoneVariants(phone);
+      const { data: leads } = await db.from('leads')
+        .select('id')
+        .eq('business_id', BUSINESS_ID)
+        .in('phone', variants)
+        .limit(1);
+      if (leads && leads.length > 0) lead_id = leads[0].id;
+    }
+
+    const entry = { service_name: state.service?.name || 'Genel', channel: 'web', status: 'waiting', preferred_date: state.waitlistDate || null };
+    if (lead_id) entry.lead_id = lead_id;
+
+    await db.from('waitlist').insert(entry);
+
+    document.getElementById('waitlistPanel').innerHTML = `
+      <div class="text-center py-6">
+        <div class="text-4xl mb-3">✅</div>
+        <h3 class="font-semibold text-light mb-2">Listeye Eklendiniz!</h3>
+        <p class="text-muted text-sm">Uygun bir randevu açıldığında bildirim alacaksınız.</p>
+        <button class="btn-back mt-6 w-full" onclick="goTo(1)">← Ana Sayfaya Dön</button>
+      </div>`;
+  } catch(e) {
+    errEl.textContent = 'Bir hata oluştu, tekrar deneyin.';
+    errEl.classList.remove('hidden');
+    btn.disabled = false;
+    lbl.textContent = 'Listeye Ekle';
+  }
+}
+
+// ─── START ────────────────────────────────────────────────────────────────────
+init();
+</script>
+</body>
+</html>

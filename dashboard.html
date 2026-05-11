@@ -1,0 +1,2712 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReventoAI — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleWF1s.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: '#0a0a0f', surface: '#12121a', border: '#1e1e2e',
+            accent: '#7c5cfc', cyan: '#00d4ff', muted: '#6b6b8a', light: '#e8e8f0',
+          },
+          fontFamily: { sans: ['Inter','sans-serif'], display: ['Syne','sans-serif'] },
+        },
+      },
+    }
+  </script>
+  <style>
+    * { -webkit-font-smoothing: antialiased; }
+    body { background: #0a0a0f; color: #e8e8f0; }
+
+    /* ── Ambient background glow ───────────────────────────── */
+    body::before {
+      content: ''; position: fixed; top: -20%; right: -5%; width: 45vw; height: 45vw;
+      border-radius: 50%; background: radial-gradient(circle, rgba(124,92,252,0.055) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    body::after {
+      content: ''; position: fixed; bottom: -15%; left: 15%; width: 35vw; height: 35vw;
+      border-radius: 50%; background: radial-gradient(circle, rgba(0,212,255,0.04) 0%, transparent 70%);
+      pointer-events: none; z-index: 0;
+    }
+    main, aside { position: relative; z-index: 1; }
+
+    /* ── Sidebar nav items ─────────────────────────────────── */
+    .nav-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px; border-radius: 10px;
+      font-size: 0.875rem; color: #6b6b8a;
+      cursor: pointer; transition: all 0.15s;
+      text-align: left; background: transparent; border: none; width: 100%;
+      box-shadow: inset 0 0 0 transparent;
+    }
+    .nav-item:hover { color: #e8e8f0; background: rgba(255,255,255,0.05); }
+    .nav-item.active {
+      color: #e8e8f0;
+      background: rgba(124,92,252,0.12);
+      box-shadow: inset 2px 0 0 #7c5cfc;
+    }
+
+    /* ── Status badges ─────────────────────────────────────── */
+    .badge {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px; border-radius: 9999px;
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.02em;
+      transition: background 0.35s, color 0.35s, border-color 0.35s;
+    }
+    .s-new        { background:rgba(0,212,255,0.12);  color:#00d4ff;  border:1px solid rgba(0,212,255,0.25); }
+    .s-contacted  { background:rgba(251,191,36,0.12); color:#fbbf24; border:1px solid rgba(251,191,36,0.25); }
+    .s-offered    { background:rgba(251,146,60,0.12); color:#fb923c; border:1px solid rgba(251,146,60,0.25); }
+    .s-created    { background:rgba(34,197,94,0.12);  color:#22c55e; border:1px solid rgba(34,197,94,0.25); }
+    .s-no_resp    { background:rgba(107,107,138,0.12);color:#6b6b8a; border:1px solid rgba(107,107,138,0.25); }
+    .s-engaged    { background:rgba(168,85,247,0.12); color:#c084fc; border:1px solid rgba(168,85,247,0.25); }
+    .s-cancelled  { background:rgba(248,113,113,0.12);color:#f87171; border:1px solid rgba(248,113,113,0.25); }
+
+    .p-whatsapp   { background:rgba(37,211,102,0.12);  color:#25D366; }
+    .p-instagram  { background:rgba(225,48,108,0.12);  color:#E1306C; }
+    .p-instagram_dm { background:rgba(225,48,108,0.12); color:#E1306C; }
+    .p-telegram   { background:rgba(34,158,217,0.12);  color:#229ED9; }
+    .p-form       { background:rgba(124,92,252,0.12);  color:#a78bfa; }
+    .p-web_chatbot{ background:rgba(0,212,255,0.12);   color:#00d4ff; }
+
+    @keyframes row-flash {
+      0%   { background: rgba(124,92,252,0.18); }
+      100% { background: transparent; }
+    }
+    .row-new { animation: row-flash 1.8s ease forwards; }
+
+    /* ── KPI cards ─────────────────────────────────────────── */
+    .kpi-card {
+      background: linear-gradient(145deg, #13131e, #0f0f1a);
+      border: 1px solid #1e1e2e;
+      border-radius: 18px;
+      padding: 22px 20px;
+      transition: transform 0.22s, box-shadow 0.22s, border-color 0.22s;
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::after {
+      content: '';
+      position: absolute;
+      top: 0; left: 15%; right: 15%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(124,92,252,0.35), transparent);
+    }
+    .kpi-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 32px rgba(124,92,252,0.13);
+      border-color: rgba(124,92,252,0.2);
+    }
+
+    /* ── Select ─────────────────────────────────────────────── */
+    select {
+      -webkit-appearance: none; appearance: none;
+      background: #0a0a0f; border: 1px solid #1e1e2e; color: #e8e8f0;
+      border-radius: 12px; padding: 10px 14px; font-size: 0.875rem;
+      width: 100%; outline: none; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%236b6b8a' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+      transition: border-color 0.2s;
+    }
+    select:focus { border-color: rgba(124,92,252,0.6); }
+    select option { background: #12121a; }
+
+    /* ── Scrollbar ─────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a2a40; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3a3a58; }
+
+    /* ── Timeline panel ────────────────────────────────────── */
+    .timeline-panel {
+      position: fixed; top: 0; right: 0; height: 100%; width: 360px; z-index: 50;
+      background: #0d0d16; border-left: 1px solid #1e1e2e;
+      transform: translateX(100%);
+      transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+      display: flex; flex-direction: column;
+      box-shadow: -8px 0 40px rgba(0,0,0,0.4);
+    }
+    .timeline-panel.open { transform: translateX(0); }
+
+    /* ── Page fade transition ──────────────────────────────── */
+    @keyframes pageFade {
+      from { opacity: 0; transform: translateY(7px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .page-fade { animation: pageFade 0.28s cubic-bezier(0.22,1,0.36,1); }
+
+    /* ── Table containers ──────────────────────────────────── */
+    .table-wrap {
+      background: linear-gradient(160deg, #13131e, #0f0f1a);
+      border: 1px solid #1e1e2e;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+    .table-head {
+      background: linear-gradient(180deg, #16162a, #12121a);
+      border-bottom: 1px solid #1e1e2e;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Data row hover (lead & appointment rows) ──────────── */
+    #leads-list > div,
+    #appointments-list > div {
+      transition: background 0.13s, box-shadow 0.13s;
+      cursor: pointer;
+    }
+    #leads-list > div:hover,
+    #appointments-list > div:hover {
+      background: rgba(124,92,252,0.05) !important;
+      box-shadow: inset 2px 0 0 rgba(124,92,252,0.45);
+    }
+
+    /* ── Slot cards ────────────────────────────────────────── */
+    #slots-grid > div {
+      transition: transform 0.22s cubic-bezier(0.22,1,0.36,1), box-shadow 0.22s;
+    }
+    #slots-grid > div:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 32px rgba(0,0,0,0.35);
+    }
+
+    /* ── Section cards (overview, reports, etc.) ───────────── */
+    .section-card {
+      background: linear-gradient(145deg, #13131e, #0f0f1a);
+      border: 1px solid #1e1e2e;
+      border-radius: 20px;
+      padding: 20px;
+    }
+    .appt-card { background: #12121a; border: 1px solid #1e1e2e; border-radius: 14px; padding: 16px; transition: border-color .2s; }
+    .appt-card:hover { border-color: rgba(124,92,252,0.3); }
+
+    /* ── Form inputs inside dashboard ─────────────────────── */
+    input[type="number"], input[type="text"]:not([class]),
+    input[type="tel"]:not([class]) {
+      background: #0d0d18; border: 1px solid #252535; border-radius: 10px;
+      color: #e8e8f0; padding: 9px 13px; font-size: 0.875rem;
+      outline: none; transition: all 0.2s;
+    }
+    input[type="number"]:focus {
+      border-color: rgba(124,92,252,0.55);
+      box-shadow: 0 0 0 3px rgba(124,92,252,0.07);
+    }
+
+    /* ── Activity dot pulse ────────────────────────────────── */
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+    .activity-dot { animation: pulse-dot 2.5s ease-in-out infinite; }
+
+    /* ─── LIGHT MODE ───────────────────────────────────────── */
+    html[data-theme="light"] body { background: #f5f5ff !important; color: #1a1a2e !important; }
+    html[data-theme="light"] body::before,
+    html[data-theme="light"] body::after { opacity: 0.25; }
+    html[data-theme="light"] .nav-item { color: #4040a0 !important; }
+    html[data-theme="light"] .text-muted  { color: #404080 !important; }
+    html[data-theme="light"] .text-light  { color: #1a1a2e !important; }
+    html[data-theme="light"] .s-engaged  { color: #6030b0 !important; }
+    html[data-theme="light"] .s-no_resp  { color: #505078 !important; }
+    html[data-theme="light"] .s-new      { color: #0070a0 !important; }
+    html[data-theme="light"] .s-contacted { color: #a07000 !important; }
+    html[data-theme="light"] .s-offered  { color: #a05000 !important; }
+    html[data-theme="light"] .s-created  { color: #006830 !important; }
+    html[data-theme="light"] .s-cancelled { color: #a02020 !important; }
+    html[data-theme="light"] .p-whatsapp    { color: #147a38 !important; }
+    html[data-theme="light"] .p-instagram,
+    html[data-theme="light"] .p-instagram_dm { color: #8b0040 !important; }
+    html[data-theme="light"] .p-telegram   { color: #1060a0 !important; }
+    html[data-theme="light"] .p-form       { color: #5030c0 !important; }
+    html[data-theme="light"] .p-web_chatbot { color: #0070a0 !important; }
+    html[data-theme="light"] .nav-item:hover { background: rgba(0,0,0,0.05) !important; color: #1a1a2e !important; }
+    html[data-theme="light"] .nav-item.active { background: rgba(124,92,252,0.1) !important; color: #1a1a2e !important; }
+    html[data-theme="light"] .kpi-card,
+    html[data-theme="light"] .section-card,
+    html[data-theme="light"] .table-wrap { background: #ffffff !important; border-color: #e0e0f0 !important; }
+    html[data-theme="light"] .kpi-card::after { opacity: 0.4; }
+    html[data-theme="light"] .table-head { background: #f5f5ff !important; border-color: #e0e0f0 !important; }
+    html[data-theme="light"] .appt-card { background: #ffffff !important; border-color: #e0e0f0 !important; }
+    html[data-theme="light"] .timeline-panel { background: #f8f8ff !important; border-color: #e0e0f0 !important; }
+    html[data-theme="light"] select { background: #f5f5ff !important; color: #1a1a2e !important; border-color: #d0d0f0 !important; }
+    html[data-theme="light"] select option { background: #ffffff !important; color: #1a1a2e !important; }
+    html[data-theme="light"] input[type="number"],
+    html[data-theme="light"] input[type="text"]:not([class]),
+    html[data-theme="light"] input[type="tel"]:not([class]) { background: #f5f5ff !important; color: #1a1a2e !important; border-color: #d0d0f0 !important; }
+    html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c8c8e8 !important; }
+    /* Inline bg */
+    html[data-theme="light"] [style*="background:#0a0a0f"],
+    html[data-theme="light"] [style*="background: #0a0a0f"] { background: #f5f5ff !important; }
+    html[data-theme="light"] [style*="background:#12121a"],
+    html[data-theme="light"] [style*="background: #12121a"] { background: #ffffff !important; }
+    html[data-theme="light"] [style*="background:#0d0d"],
+    html[data-theme="light"] [style*="background: #0d0d"] { background: #f8f8ff !important; }
+    html[data-theme="light"] [style*="background:rgba(10,10,15"],
+    html[data-theme="light"] [style*="background: rgba(10,10,15"] { background: rgba(248,248,255,0.93) !important; }
+    /* Borders */
+    html[data-theme="light"] [style*="#1e1e2e"] { border-color: #e0e0f0 !important; }
+    html[data-theme="light"] [style*="#2a2a3e"] { border-color: #d0d0f0 !important; }
+    html[data-theme="light"] [style*="rgba(30,30,46"] { border-color: rgba(200,200,230,0.8) !important; }
+    /* Text */
+    html[data-theme="light"] [style*="color:#e8e8f0"],
+    html[data-theme="light"] [style*="color: #e8e8f0"] { color: #1a1a2e !important; }
+    html[data-theme="light"] [style*="color:#9090b0"],
+    html[data-theme="light"] [style*="color: #9090b0"] { color: #404080 !important; }
+    html[data-theme="light"] [style*="color:#6b6b8a"],
+    html[data-theme="light"] [style*="color: #6b6b8a"] { color: #4545a0 !important; }
+    html[data-theme="light"] [style*="color:#b0b0c8"],
+    html[data-theme="light"] [style*="color: #b0b0c8"] { color: #383878 !important; }
+    html[data-theme="light"] [style*="color:#4a4a6a"],
+    html[data-theme="light"] [style*="color: #4a4a6a"] { color: #505090 !important; }
+    html[data-theme="light"] [style*="color:#3a3a5a"],
+    html[data-theme="light"] [style*="color: #3a3a5a"] { color: #505090 !important; }
+    html[data-theme="light"] [style*="color:#a78bfa"],
+    html[data-theme="light"] [style*="color: #a78bfa"] { color: #5030cc !important; }
+  </style>
+  <script>(function(){var t=localStorage.getItem('revento-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})();</script>
+</head>
+<body class="font-sans flex min-h-screen">
+
+<!-- ═══ SIDEBAR ══════════════════════════════════════════════ -->
+<aside class="fixed left-0 top-0 h-full w-56 flex flex-col z-20"
+       style="background:#0d0d16;border-right:1px solid #1e1e2e;">
+
+  <div class="px-5 py-5" style="border-bottom:1px solid #1e1e2e;">
+    <a href="index.html" class="inline-flex items-center gap-2 font-display font-bold text-lg tracking-tight">
+      <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
+           style="background:linear-gradient(135deg,#7c5cfc,#00d4ff);box-shadow:0 2px 12px rgba(124,92,252,0.45);">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+        </svg>
+      </div>
+      <span><span style="color:#e8e8f0;">Revento</span><span style="background:linear-gradient(135deg,#a78bfa,#00d4ff);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">AI</span></span>
+    </a>
+    <div class="text-xs mt-1" style="color:#4a4a6a;">Demo Dashboard</div>
+  </div>
+
+  <nav class="flex-1 px-3 py-4 space-y-1">
+    <button onclick="showPage('overview')" id="nav-overview" class="nav-item active">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/>
+      </svg>
+      Genel Bakış
+    </button>
+
+    <button onclick="showPage('leads')" id="nav-leads" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/>
+      </svg>
+      Potansiyel Müşteriler
+      <span id="badge-leads" class="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full"
+            style="background:rgba(124,92,252,0.2);color:#a78bfa;min-width:20px;text-align:center;"></span>
+    </button>
+
+    <button onclick="showPage('slots')" id="nav-slots" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+      </svg>
+      Müsait Slotlar
+      <span id="badge-slots" class="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full"
+            style="background:rgba(34,197,94,0.15);color:#22c55e;min-width:20px;text-align:center;"></span>
+    </button>
+
+    <button onclick="showPage('appointments')" id="nav-appointments" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+      </svg>
+      Randevular
+      <span id="badge-appts" class="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full"
+            style="background:rgba(0,212,255,0.15);color:#00d4ff;min-width:20px;text-align:center;"></span>
+    </button>
+
+    <button onclick="showPage('customers')" id="nav-customers" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.562.562 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/>
+      </svg>
+      Müşteriler
+      <span id="badge-customers" class="ml-auto text-xs font-bold px-1.5 py-0.5 rounded-full"
+            style="background:rgba(251,191,36,0.15);color:#fbbf24;min-width:20px;text-align:center;"></span>
+    </button>
+
+    <button onclick="showPage('reports')" id="nav-reports" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/>
+      </svg>
+      Raporlar
+    </button>
+
+    <button onclick="showPage('services')" id="nav-services" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9.568 3H5.25A2.25 2.25 0 003 5.25v4.318c0 .597.237 1.17.659 1.591l9.581 9.581c.699.699 1.78.872 2.607.33a18.095 18.095 0 005.223-5.223c.542-.827.369-1.908-.33-2.607L11.16 3.66A2.25 2.25 0 009.568 3z"/><path stroke-linecap="round" stroke-linejoin="round" d="M6 6h.008v.008H6V6z"/>
+      </svg>
+      Hizmetler
+    </button>
+
+    <button onclick="showPage('waitlist')" id="nav-waitlist" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+      </svg>
+      Bekleme Listesi
+    </button>
+
+    <button onclick="showPage('settings')" id="nav-settings" class="nav-item">
+      <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+      </svg>
+      Ayarlar
+    </button>
+
+    <div class="mt-3 pt-3" style="border-top:1px solid #1e1e2e;">
+      <button onclick="manualRefresh()" class="nav-item" style="color:#6b6b8a;">
+        <svg class="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99"/>
+        </svg>
+        Yenile
+      </button>
+    </div>
+  </nav>
+
+  <div class="px-4 pb-5">
+    <div class="rounded-xl p-3 text-xs" style="background:linear-gradient(135deg,rgba(124,92,252,0.08),rgba(0,212,255,0.04));border:1px solid rgba(124,92,252,0.18);">
+      <div class="flex items-center gap-1.5 mb-1.5">
+        <div class="w-1.5 h-1.5 rounded-full" id="db-dot" style="background:#6b6b8a;"></div>
+        <span class="font-semibold" style="color:#a78bfa;">Supabase</span>
+      </div>
+      <div id="db-status-text" style="color:#6b6b8a;line-height:1.5;">Bağlanıyor...</div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══ MAIN ═════════════════════════════════════════════════ -->
+<main class="flex-1 flex flex-col" style="margin-left:224px;">
+
+  <!-- Top bar -->
+  <div class="sticky top-0 z-10 px-8 h-16 flex items-center justify-between"
+       style="background:rgba(10,10,15,0.88);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid rgba(30,30,46,0.8);">
+    <h1 id="pageTitle" class="font-display font-bold text-lg" style="letter-spacing:-0.01em;"></h1>
+    <div class="flex items-center gap-3">
+    <button id="theme-toggle" onclick="toggleTheme()"
+            class="flex items-center justify-center w-9 h-9 rounded-xl transition-colors"
+            style="background:rgba(255,255,255,0.04);border:1px solid #1e1e2e;color:#6b6b8a;"
+            title="Tema değiştir"></button>
+    <button onclick="simulateLead()"
+            class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all"
+            style="background:rgba(124,92,252,0.1);border:1px solid rgba(124,92,252,0.22);color:#a78bfa;box-shadow:0 2px 12px rgba(124,92,252,0.08);"
+            onmouseover="this.style.background='rgba(124,92,252,0.2)';this.style.boxShadow='0 4px 18px rgba(124,92,252,0.2)'"
+            onmouseout="this.style.background='rgba(124,92,252,0.1)';this.style.boxShadow='0 2px 12px rgba(124,92,252,0.08)'">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+      </svg>
+      Simulate Lead
+    </button>
+    </div>
+  </div>
+
+  <!-- KPI strip -->
+  <div class="px-8 pt-6 pb-4 grid grid-cols-4 gap-4">
+    <div class="kpi-card">
+      <p class="text-xs uppercase tracking-widest mb-2" style="color:#6b6b8a;">Toplam Lead</p>
+      <p id="kpi-total" class="font-display font-bold text-3xl" style="color:#e8e8f0;">0</p>
+    </div>
+    <div class="kpi-card">
+      <p class="text-xs uppercase tracking-widest mb-2" style="color:#6b6b8a;">Yeni Lead</p>
+      <p id="kpi-new" class="font-display font-bold text-3xl" style="color:#00d4ff;">0</p>
+    </div>
+    <div class="kpi-card">
+      <p class="text-xs uppercase tracking-widest mb-2" style="color:#6b6b8a;">Müsait Slot</p>
+      <p id="kpi-slots" class="font-display font-bold text-3xl" style="color:#22c55e;">0</p>
+    </div>
+    <div class="kpi-card">
+      <p class="text-xs uppercase tracking-widest mb-2" style="color:#6b6b8a;">Randevu</p>
+      <p id="kpi-appts" class="font-display font-bold text-3xl" style="color:#7c5cfc;">0</p>
+    </div>
+  </div>
+
+  <!-- Pages -->
+  <div class="px-8 pb-8">
+
+    <!-- OVERVIEW -->
+    <div id="page-overview">
+      <div id="overview-content"></div>
+    </div>
+
+    <!-- LEADS -->
+    <div id="page-leads" class="hidden">
+      <div class="table-wrap">
+        <div class="table-head grid text-xs uppercase tracking-widest px-5 py-3.5"
+             style="grid-template-columns:2fr 1fr 1fr 2fr 1fr;color:#6b6b8a;">
+          <span>İsim</span><span>Kanal</span><span>Hizmet</span><span>Son Mesaj</span>
+          <span class="text-right">Durum</span>
+        </div>
+        <div id="leads-list"></div>
+      </div>
+    </div>
+
+    <!-- SLOTS -->
+    <div id="page-slots" class="hidden">
+      <div class="flex items-center justify-between mb-4">
+        <p class="text-xs uppercase tracking-widest" style="color:#6b6b8a;">Müsait slotlar</p>
+        <button onclick="openAddSlotModal()"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.25);color:#22c55e;"
+                onmouseover="this.style.background='rgba(34,197,94,0.2)'"
+                onmouseout="this.style.background='rgba(34,197,94,0.1)'">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+          Slot Ekle
+        </button>
+      </div>
+      <div id="slots-grid" class="grid gap-4" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));"></div>
+    </div>
+
+    <!-- APPOINTMENTS -->
+    <div id="page-appointments" class="hidden">
+      <div class="flex gap-2 mb-4">
+        <button id="filter-active"    onclick="setApptFilter('active')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                style="background:rgba(124,92,252,0.2);border:1px solid rgba(124,92,252,0.5);color:#a78bfa;">Aktif</button>
+        <button id="filter-past"      onclick="setApptFilter('past')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                style="background:rgba(124,92,252,0.05);border:1px solid rgba(124,92,252,0.15);color:#6b6b8a;">Geçmiş</button>
+        <button id="filter-cancelled" onclick="setApptFilter('cancelled')"
+                class="px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                style="background:rgba(124,92,252,0.05);border:1px solid rgba(124,92,252,0.15);color:#6b6b8a;">İptal Edilmiş</button>
+      </div>
+      <div class="table-wrap">
+        <div class="table-head grid text-xs uppercase tracking-widest px-5 py-3.5"
+             style="grid-template-columns:2fr 1.2fr 1.5fr 1fr 90px;color:#6b6b8a;">
+          <span>Müşteri</span><span>Tarih & Saat</span><span>Hizmet</span>
+          <span>Durum</span><span></span>
+        </div>
+        <div id="appointments-list"></div>
+      </div>
+    </div>
+
+    <!-- CUSTOMERS -->
+    <div id="page-customers" class="hidden">
+      <div class="flex items-center justify-between mb-4">
+        <p class="text-xs uppercase tracking-widest" style="color:#6b6b8a;">Müşteriler</p>
+        <button onclick="openAddCustomerModal()"
+                class="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all"
+                style="background:rgba(124,92,252,0.1);border:1px solid rgba(124,92,252,0.25);color:#a78bfa;"
+                onmouseover="this.style.background='rgba(124,92,252,0.2)'"
+                onmouseout="this.style.background='rgba(124,92,252,0.1)'">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
+          </svg>
+          Müşteri Ekle
+        </button>
+      </div>
+      <div id="customers-content"></div>
+    </div>
+
+    <!-- REPORTS -->
+    <div id="page-reports" class="hidden">
+      <div id="reports-content"></div>
+    </div>
+
+    <!-- SERVICES -->
+    <div id="page-services" class="hidden">
+      <div id="services-content"></div>
+    </div>
+
+    <!-- WAITLIST -->
+    <div id="page-waitlist" class="hidden">
+      <div id="waitlist-content"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="page-settings" class="hidden">
+      <div id="settings-content"></div>
+    </div>
+
+  </div>
+</main>
+
+<!-- ═══ TIMELINE PANEL ═══════════════════════════════════════ -->
+<div id="timelineOverlay" onclick="closeTimeline()"
+     class="hidden fixed inset-0 z-40"
+     style="background:rgba(0,0,0,0.55);backdrop-filter:blur(2px);"></div>
+<div id="timelinePanel" class="timeline-panel">
+  <div class="px-5 py-4 flex items-center justify-between flex-shrink-0"
+       style="border-bottom:1px solid #1e1e2e;">
+    <div>
+      <p id="tlLeadName" class="font-semibold text-sm" style="color:#e8e8f0;"></p>
+      <p id="tlLeadSub" class="text-xs mt-0.5" style="color:#6b6b8a;"></p>
+    </div>
+    <button onclick="closeTimeline()"
+            class="w-7 h-7 rounded-lg flex items-center justify-center text-sm transition-colors"
+            style="background:#1e1e2e;color:#6b6b8a;"
+            onmouseover="this.style.color='#e8e8f0'" onmouseout="this.style.color='#6b6b8a'">✕</button>
+  </div>
+  <div class="flex-1 overflow-y-auto px-5 py-5">
+    <div id="tlContent"></div>
+  </div>
+</div>
+
+<!-- ═══ BOOKING MODAL ════════════════════════════════════════ -->
+<div id="bookingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center"
+     style="background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);"
+     onclick="closeModalOverlay(event)">
+  <div class="rounded-2xl p-6 w-full max-w-md mx-4"
+       style="background:#12121a;border:1px solid #1e1e2e;box-shadow:0 0 60px rgba(0,0,0,0.6);"
+       onclick="event.stopPropagation()">
+
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-display font-bold text-lg">Randevu Oluştur</h3>
+      <button onclick="document.getElementById('bookingModal').classList.add('hidden')"
+              class="w-7 h-7 rounded-lg flex items-center justify-center text-sm transition-colors"
+              style="background:#1e1e2e;color:#6b6b8a;"
+              onmouseover="this.style.color='#e8e8f0'" onmouseout="this.style.color='#6b6b8a'">✕</button>
+    </div>
+
+    <div id="modalSlotInfo" class="rounded-xl p-4 mb-5" style="background:#0a0a0f;border:1px solid #1e1e2e;"></div>
+
+    <div class="mb-5">
+      <label class="block text-xs uppercase tracking-widest mb-2" style="color:#6b6b8a;">Lead Seç</label>
+      <select id="leadSelect"></select>
+    </div>
+
+    <button onclick="confirmBooking()"
+            class="w-full py-3 rounded-xl font-semibold text-sm transition-all"
+            style="background:#7c5cfc;color:#fff;box-shadow:0 4px 20px rgba(124,92,252,0.3);"
+            onmouseover="this.style.background='#8b6dfc'" onmouseout="this.style.background='#7c5cfc'">
+      Randevu Oluştur
+    </button>
+  </div>
+</div>
+
+<!-- ═══ ADD SLOT MODAL ════════════════════════════════════════ -->
+<div id="addSlotModal" class="hidden fixed inset-0 z-50 flex items-center justify-center"
+     style="background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);"
+     onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="rounded-2xl w-full max-w-lg mx-4 flex flex-col"
+       style="background:#12121a;border:1px solid #1e1e2e;box-shadow:0 0 60px rgba(0,0,0,0.6);max-height:90vh;"
+       onclick="event.stopPropagation()">
+
+    <div class="flex items-center justify-between px-6 pt-6 pb-4 flex-shrink-0" style="border-bottom:1px solid #1e1e2e;">
+      <h3 class="font-display font-bold text-lg">Slot Ekle</h3>
+      <button onclick="document.getElementById('addSlotModal').classList.add('hidden')"
+              class="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
+              style="background:#1e1e2e;color:#6b6b8a;"
+              onmouseover="this.style.color='#e8e8f0'" onmouseout="this.style.color='#6b6b8a'">✕</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-6 py-5 space-y-5">
+
+      <!-- Week picker -->
+      <div>
+        <p class="text-xs uppercase tracking-widest mb-3" style="color:#6b6b8a;">Hafta</p>
+        <div class="flex items-center justify-between rounded-xl px-4 py-2.5" style="background:#0a0a0f;border:1px solid #1e1e2e;">
+          <button onclick="shiftSlotWeek(-1)"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
+                  style="color:#6b6b8a;" onmouseover="this.style.color='#e8e8f0'" onmouseout="this.style.color='#6b6b8a'">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5"/></svg>
+          </button>
+          <p id="slotWeekLabel" class="text-sm font-semibold" style="color:#e8e8f0;"></p>
+          <button onclick="shiftSlotWeek(1)"
+                  class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors"
+                  style="color:#6b6b8a;" onmouseover="this.style.color='#e8e8f0'" onmouseout="this.style.color='#6b6b8a'">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Day selector -->
+      <div>
+        <p class="text-xs uppercase tracking-widest mb-3" style="color:#6b6b8a;">Günler</p>
+        <div id="slotDayGrid" class="grid grid-cols-7 gap-2"></div>
+      </div>
+
+      <!-- Slot type -->
+      <div>
+        <p class="text-xs uppercase tracking-widest mb-3" style="color:#6b6b8a;">Slot Tipi</p>
+        <div class="space-y-2">
+          <label class="flex items-center gap-3 rounded-xl px-4 py-3 cursor-pointer transition-colors"
+                 style="background:#0a0a0f;border:1px solid #1e1e2e;"
+                 onmouseover="this.style.borderColor='rgba(34,197,94,0.35)'" onmouseout="updateSlotTypeBorder()">
+            <input type="radio" name="slotType" value="fullday" class="accent-green-500" onchange="updateSlotTypeUI()" />
+            <div>
+              <p class="text-sm font-medium" style="color:#e8e8f0;">Tam Gün</p>
+              <p id="fullday-time-hint" class="text-xs mt-0.5" style="color:#6b6b8a;">09:00 – 18:00 arası saatlik slotlar</p>
+            </div>
+          </label>
+
+          <label class="flex items-center gap-3 rounded-xl px-4 py-3 cursor-pointer transition-colors"
+                 style="background:#0a0a0f;border:1px solid #1e1e2e;"
+                 onmouseover="this.style.borderColor='rgba(34,197,94,0.35)'" onmouseout="updateSlotTypeBorder()">
+            <input type="radio" name="slotType" value="halfday" class="accent-green-500" onchange="updateSlotTypeUI()" />
+            <div class="flex-1">
+              <p class="text-sm font-medium" style="color:#e8e8f0;">Yarım Gün</p>
+              <p class="text-xs mt-0.5" style="color:#6b6b8a;">Sabah veya öğleden sonra</p>
+            </div>
+          </label>
+
+          <!-- Half day sub-options -->
+          <div id="halfdayOpts" class="hidden ml-6 flex gap-3">
+            <label class="flex-1 flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer text-xs"
+                   style="background:#0a0a0f;border:1px solid #1e1e2e;">
+              <input type="radio" name="halfdayType" value="morning" class="accent-green-500" onchange="updateSlotPreview()" /> Sabah (09–13)
+            </label>
+            <label class="flex-1 flex items-center gap-2 rounded-xl px-3 py-2 cursor-pointer text-xs"
+                   style="background:#0a0a0f;border:1px solid #1e1e2e;">
+              <input type="radio" name="halfdayType" value="afternoon" class="accent-green-500" onchange="updateSlotPreview()" /> Öğleden Sonra (13–18)
+            </label>
+          </div>
+
+          <label class="flex items-center gap-3 rounded-xl px-4 py-3 cursor-pointer transition-colors"
+                 style="background:#0a0a0f;border:1px solid #1e1e2e;"
+                 onmouseover="this.style.borderColor='rgba(34,197,94,0.35)'" onmouseout="updateSlotTypeBorder()">
+            <input type="radio" name="slotType" value="manual" class="accent-green-500" onchange="updateSlotTypeUI()" />
+            <div>
+              <p class="text-sm font-medium" style="color:#e8e8f0;">Manuel</p>
+              <p class="text-xs mt-0.5" style="color:#6b6b8a;">Seçilen günlere aynı saat dilimi</p>
+            </div>
+          </label>
+
+          <!-- Manual time fields -->
+          <div id="manualTimeOpts" class="hidden ml-6 grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs mb-1.5" style="color:#6b6b8a;">Başlangıç</label>
+              <input type="time" id="manualStart" value="10:00"
+                     class="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                     style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;" />
+            </div>
+            <div>
+              <label class="block text-xs mb-1.5" style="color:#6b6b8a;">Bitiş</label>
+              <input type="time" id="manualEnd" value="11:00"
+                     class="w-full rounded-xl px-3 py-2 text-sm outline-none"
+                     style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="px-6 pb-6 pt-4 flex-shrink-0" style="border-top:1px solid #1e1e2e;">
+      <p id="slotPreview" class="text-xs mb-3 text-center" style="color:#6b6b8a;"></p>
+      <button onclick="confirmAddSlot()"
+              class="w-full py-3 rounded-xl font-semibold text-sm transition-all"
+              style="background:#22c55e;color:#fff;box-shadow:0 4px 20px rgba(34,197,94,0.25);"
+              onmouseover="this.style.background='#16a34a'" onmouseout="this.style.background='#22c55e'">
+        Slot Oluştur
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ADD CUSTOMER MODAL ══════════════════════════════════ -->
+<div id="addCustomerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center"
+     style="background:rgba(0,0,0,0.75);backdrop-filter:blur(4px);"
+     onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="rounded-2xl w-full max-w-md mx-4" style="background:#12121a;border:1px solid #1e1e2e;">
+    <div class="flex items-center justify-between px-6 pt-6 pb-4" style="border-bottom:1px solid #1e1e2e;">
+      <h3 class="font-display font-bold text-lg">Müşteri Ekle</h3>
+      <button onclick="document.getElementById('addCustomerModal').classList.add('hidden')"
+              class="w-7 h-7 rounded-lg flex items-center justify-center text-sm"
+              style="background:#1e1e2e;color:#6b6b8a;">✕</button>
+    </div>
+    <div class="px-6 py-5 space-y-4">
+      <div>
+        <label class="block text-xs uppercase tracking-widest mb-1.5" style="color:#6b6b8a;">Müşteri Adı *</label>
+        <input id="custName" type="text" placeholder="Ad Soyad"
+               class="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
+               style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;" />
+      </div>
+      <div>
+        <label class="block text-xs uppercase tracking-widest mb-1.5" style="color:#6b6b8a;">Telefon</label>
+        <input id="custPhone" type="tel" placeholder="+90 5XX XXX XX XX"
+               class="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
+               style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;" />
+      </div>
+      <div>
+        <label class="block text-xs uppercase tracking-widest mb-1.5" style="color:#6b6b8a;">Son Randevu Tarihi *</label>
+        <input id="custDate" type="date"
+               class="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
+               style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;" />
+      </div>
+      <div>
+        <label class="block text-xs uppercase tracking-widest mb-1.5" style="color:#6b6b8a;">Son Hizmet</label>
+        <input id="custService" type="text" placeholder="Örn: Protez Tırnak"
+               class="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
+               style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;" />
+      </div>
+      <div>
+        <label class="block text-xs uppercase tracking-widest mb-1.5" style="color:#6b6b8a;">Kanal</label>
+        <select id="custChannel"
+                class="w-full px-3 py-2.5 rounded-xl text-sm outline-none"
+                style="background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;">
+          <option value="whatsapp">WhatsApp</option>
+          <option value="instagram">Instagram</option>
+          <option value="form">Form</option>
+          <option value="telegram">Telegram</option>
+          <option value="web_chatbot">Web Chat</option>
+        </select>
+      </div>
+    </div>
+    <div class="flex gap-3 px-6 pb-6">
+      <button onclick="document.getElementById('addCustomerModal').classList.add('hidden')"
+              class="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
+              style="background:#1e1e2e;color:#6b6b8a;">İptal</button>
+      <button onclick="confirmAddCustomer()"
+              class="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-all"
+              style="background:rgba(124,92,252,0.15);border:1px solid rgba(124,92,252,0.35);color:#a78bfa;"
+              onmouseover="this.style.background='rgba(124,92,252,0.28)'"
+              onmouseout="this.style.background='rgba(124,92,252,0.15)'">Kaydet</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ════════════════════════════════════════════════ -->
+<div id="toast" class="hidden fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl text-sm font-medium"
+     style="background:#12121a;border:1px solid rgba(34,197,94,0.35);color:#22c55e;box-shadow:0 4px 24px rgba(0,0,0,0.5);max-width:320px;">
+</div>
+
+<!-- ═══ SCRIPT ═══════════════════════════════════════════════ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script>
+// ─── SUPABASE CLIENT ────────────────────────────────────────────
+const SUPABASE_URL      = window.SUPABASE_URL;
+const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY;
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const BUSINESS_ID = '11111111-1111-1111-1111-111111111111';
+
+// ─── STATE (Supabase-ready schema) ──────────────────────────────
+
+const state = {
+  leads: [
+    {
+      id: 'lead-1', business_id: 'biz-demo',
+      full_name: 'Ayşe Yılmaz', phone: '+90 532 111 22 33',
+      instagram_username: null, telegram_username: null,
+      source_platform: 'whatsapp', service_interest: 'Protez Tırnak',
+      lead_status: 'new',
+      last_message: 'Merhaba, protez tırnak fiyatları nedir acaba?',
+      last_message_at: '2025-04-23T09:14:00Z',
+      created_at: '2025-04-23T09:14:00Z', updated_at: '2025-04-23T09:14:00Z',
+    },
+    {
+      id: 'lead-2', business_id: 'biz-demo',
+      full_name: 'Fatma Kara', phone: null,
+      instagram_username: '@fatma.kara88', telegram_username: null,
+      source_platform: 'instagram', service_interest: 'Lazer Epilasyon',
+      lead_status: 'contacted',
+      last_message: 'Bu hafta müsait saat var mı?',
+      last_message_at: '2025-04-23T10:30:00Z',
+      created_at: '2025-04-23T08:55:00Z', updated_at: '2025-04-23T10:30:00Z',
+    },
+    {
+      id: 'lead-3', business_id: 'biz-demo',
+      full_name: 'Merve Şahin', phone: '+90 545 333 44 55',
+      instagram_username: null, telegram_username: null,
+      source_platform: 'form', service_interest: 'Cilt Bakımı',
+      lead_status: 'offered_slots',
+      last_message: 'Perşembe sabahı uygun görünüyor.',
+      last_message_at: '2025-04-23T11:05:00Z',
+      created_at: '2025-04-23T10:45:00Z', updated_at: '2025-04-23T11:05:00Z',
+    },
+    {
+      id: 'lead-4', business_id: 'biz-demo',
+      full_name: 'Selin Doğan', phone: '+90 532 777 88 99',
+      instagram_username: null, telegram_username: null,
+      source_platform: 'whatsapp', service_interest: 'Saç Boyası',
+      lead_status: 'appointment_created',
+      last_message: 'Randevuyu onaylıyorum, teşekkürler!',
+      last_message_at: '2025-04-22T16:20:00Z',
+      created_at: '2025-04-22T15:30:00Z', updated_at: '2025-04-22T16:20:00Z',
+    },
+    {
+      id: 'lead-5', business_id: 'biz-demo',
+      full_name: 'Zeynep Aydın', phone: null,
+      instagram_username: '@zeynep.aydin', telegram_username: null,
+      source_platform: 'instagram', service_interest: 'Kalıcı Makyaj',
+      lead_status: 'new',
+      last_message: 'Kaş microblading için bilgi alabilir miyim?',
+      last_message_at: '2025-04-23T12:00:00Z',
+      created_at: '2025-04-23T12:00:00Z', updated_at: '2025-04-23T12:00:00Z',
+    },
+    {
+      id: 'lead-6', business_id: 'biz-demo',
+      full_name: 'Emre Yılmaz', phone: null,
+      instagram_username: null, telegram_username: '@emreyilmaz90',
+      source_platform: 'telegram', service_interest: 'SPA Masajı',
+      lead_status: 'engaged',
+      last_message: 'Çiftli SPA paketi hakkında fiyat alabilir miyim?',
+      last_message_at: '2025-04-23T13:15:00Z',
+      created_at: '2025-04-23T13:10:00Z', updated_at: '2025-04-23T13:15:00Z',
+    },
+    {
+      id: 'lead-7', business_id: 'biz-demo',
+      full_name: 'Nisa Öztürk', phone: '+90 536 444 55 66',
+      instagram_username: null, telegram_username: null,
+      source_platform: 'web_chatbot', service_interest: 'Kirpik Lifting',
+      lead_status: 'no_response',
+      last_message: 'Kirpik lifting seansı ne kadar sürüyor?',
+      last_message_at: '2025-04-22T14:30:00Z',
+      created_at: '2025-04-22T14:30:00Z', updated_at: '2025-04-22T14:30:00Z',
+    },
+  ],
+
+  slots: [
+    { id:'slot-1', business_id:'biz-demo', starts_at:'2025-04-24T10:00:00Z', ends_at:'2025-04-24T11:00:00Z', status:'available', appointment_id:null, created_at:'2025-04-20T08:00:00Z' },
+    { id:'slot-2', business_id:'biz-demo', starts_at:'2025-04-24T14:00:00Z', ends_at:'2025-04-24T15:00:00Z', status:'available', appointment_id:null, created_at:'2025-04-20T08:00:00Z' },
+    { id:'slot-3', business_id:'biz-demo', starts_at:'2025-04-25T11:00:00Z', ends_at:'2025-04-25T12:00:00Z', status:'booked',    appointment_id:'appt-1', created_at:'2025-04-20T08:00:00Z' },
+    { id:'slot-4', business_id:'biz-demo', starts_at:'2025-04-25T15:00:00Z', ends_at:'2025-04-25T16:00:00Z', status:'available', appointment_id:null, created_at:'2025-04-20T08:00:00Z' },
+    { id:'slot-5', business_id:'biz-demo', starts_at:'2025-04-26T10:00:00Z', ends_at:'2025-04-26T11:00:00Z', status:'available', appointment_id:null, created_at:'2025-04-20T08:00:00Z' },
+  ],
+
+  appointments: [
+    {
+      id:'appt-1', business_id:'biz-demo',
+      lead_id:'lead-4', customer_id:null, slot_id:'slot-3',
+      service_name:'Saç Boyası',
+      starts_at:'2025-04-25T11:00:00Z', ends_at:'2025-04-25T12:00:00Z',
+      status:'scheduled', cancellation_reason:null,
+      created_at:'2025-04-22T16:20:00Z', updated_at:'2025-04-22T16:20:00Z',
+    },
+  ],
+
+  event_logs: [
+    { id:'elog-1',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-1', event_type:'lead_created',        metadata:{ source_platform:'whatsapp' }, created_at:'2025-04-23T09:14:00Z' },
+    { id:'elog-2',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-2', event_type:'lead_created',        metadata:{ source_platform:'instagram' }, created_at:'2025-04-23T08:55:00Z' },
+    { id:'elog-3',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-2', event_type:'auto_message_sent',   metadata:{ channel:'instagram', message:'Merhaba! Size nasıl yardımcı olabiliriz?' }, created_at:'2025-04-23T08:56:00Z' },
+    { id:'elog-4',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-3', event_type:'lead_created',        metadata:{ source_platform:'form' }, created_at:'2025-04-23T10:45:00Z' },
+    { id:'elog-5',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-3', event_type:'auto_message_sent',   metadata:{ channel:'whatsapp', message:'Talebinizi aldık, hemen dönüyoruz.' }, created_at:'2025-04-23T10:46:00Z' },
+    { id:'elog-6',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-3', event_type:'slots_offered',       metadata:{ slot_count:3 }, created_at:'2025-04-23T10:50:00Z' },
+    { id:'elog-7',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-4', event_type:'lead_created',        metadata:{ source_platform:'whatsapp' }, created_at:'2025-04-22T15:30:00Z' },
+    { id:'elog-8',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-4', event_type:'auto_message_sent',   metadata:{ channel:'whatsapp', message:'Merhaba! Müsait saatlerimizi paylaşıyorum.' }, created_at:'2025-04-22T15:31:00Z' },
+    { id:'elog-9',  business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-4', event_type:'slots_offered',       metadata:{ slot_count:3 }, created_at:'2025-04-22T15:35:00Z' },
+    { id:'elog-10', business_id:'biz-demo', entity_type:'appointment', entity_id:'appt-1', event_type:'appointment_created', metadata:{ lead_id:'lead-4', slot_id:'slot-3' }, created_at:'2025-04-22T16:20:00Z' },
+    { id:'elog-11', business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-5', event_type:'lead_created',        metadata:{ source_platform:'instagram' }, created_at:'2025-04-23T12:00:00Z' },
+    { id:'elog-12', business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-6', event_type:'lead_created',        metadata:{ source_platform:'telegram' }, created_at:'2025-04-23T13:10:00Z' },
+    { id:'elog-13', business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-6', event_type:'auto_message_sent',   metadata:{ channel:'telegram', message:'Merhaba! Hizmetlerimiz hakkında bilgi vereyim.' }, created_at:'2025-04-23T13:11:00Z' },
+    { id:'elog-14', business_id:'biz-demo', entity_type:'lead',        entity_id:'lead-7', event_type:'lead_created',        metadata:{ source_platform:'web_chatbot' }, created_at:'2025-04-22T14:30:00Z' },
+  ],
+
+  customers: [
+    {
+      id: 'cust-1', business_id: 'biz-demo', lead_id: 'lead-4',
+      full_name: 'Selin Doğan', phone: '+90 532 777 88 99', source_platform: 'whatsapp',
+      last_appointment_at: '2026-04-12T11:00:00Z',
+      last_service_name: 'Saç Boyası',
+      lifecycle_status: 'active',
+      lifecycle_events: {
+        day30: { status: 'pending', sent_at: null },
+        day50: { status: 'pending', sent_at: null },
+        day75: { status: 'pending', sent_at: null },
+      },
+      rebooked: false, rebooked_at: null,
+    },
+    {
+      id: 'cust-2', business_id: 'biz-demo', lead_id: null,
+      full_name: 'Zeynep Akkaya', phone: '+90 535 222 33 44', source_platform: 'instagram',
+      last_appointment_at: '2026-03-23T10:00:00Z',
+      last_service_name: 'Protez Tırnak',
+      lifecycle_status: 'reminder_sent_30',
+      lifecycle_events: {
+        day30: { status: 'sent', sent_at: '2026-04-22T09:00:00Z' },
+        day50: { status: 'pending', sent_at: null },
+        day75: { status: 'pending', sent_at: null },
+      },
+      rebooked: false, rebooked_at: null,
+    },
+    {
+      id: 'cust-3', business_id: 'biz-demo', lead_id: null,
+      full_name: 'Merve Kaya', phone: '+90 542 555 66 77', source_platform: 'whatsapp',
+      last_appointment_at: '2026-03-01T14:00:00Z',
+      last_service_name: 'Lazer Epilasyon',
+      lifecycle_status: 'reactivation_sent_50',
+      lifecycle_events: {
+        day30: { status: 'sent', sent_at: '2026-03-31T09:00:00Z' },
+        day50: { status: 'sent', sent_at: '2026-04-20T09:00:00Z' },
+        day75: { status: 'pending', sent_at: null },
+      },
+      rebooked: false, rebooked_at: null,
+    },
+    {
+      id: 'cust-4', business_id: 'biz-demo', lead_id: null,
+      full_name: 'Hande Çelik', phone: null, source_platform: 'instagram',
+      last_appointment_at: '2026-02-05T11:00:00Z',
+      last_service_name: 'Cilt Bakımı',
+      lifecycle_status: 'campaign_sent_75',
+      lifecycle_events: {
+        day30: { status: 'sent', sent_at: '2026-03-07T09:00:00Z' },
+        day50: { status: 'sent', sent_at: '2026-03-27T09:00:00Z' },
+        day75: { status: 'sent', sent_at: '2026-04-21T09:00:00Z' },
+      },
+      rebooked: false, rebooked_at: null,
+    },
+    {
+      id: 'cust-5', business_id: 'biz-demo', lead_id: null,
+      full_name: 'Büşra Koç', phone: '+90 533 888 99 00', source_platform: 'whatsapp',
+      last_appointment_at: '2026-03-15T10:00:00Z',
+      last_service_name: 'Kalıcı Makyaj',
+      lifecycle_status: 'rebooked',
+      lifecycle_events: {
+        day30: { status: 'sent', sent_at: '2026-04-14T09:00:00Z' },
+        day50: { status: 'pending', sent_at: null },
+        day75: { status: 'pending', sent_at: null },
+      },
+      rebooked: true, rebooked_at: '2026-04-16T14:00:00Z',
+    },
+  ],
+  revenue: [],
+  settings: { reminder_day: 30, winback_day: 50, campaign_day: 75,
+              work_schedule: { 1:{open:true,start:'09:00',end:'18:00'}, 2:{open:true,start:'09:00',end:'18:00'}, 3:{open:true,start:'09:00',end:'18:00'}, 4:{open:true,start:'09:00',end:'18:00'}, 5:{open:true,start:'09:00',end:'18:00'}, 6:{open:false,start:'09:00',end:'18:00'}, 7:{open:false,start:'09:00',end:'18:00'} },
+              business_name: '', instagram_handle: '', location: '', whatsapp_number: '' },
+};
+
+let selectedSlotId = null;
+
+// ─── HELPERS ────────────────────────────────────────────────────
+
+function genId(p) { return `${p}-${Date.now()}-${Math.random().toString(36).slice(2,6)}`; }
+
+function logEvent(entityType, entityId, eventType, metadata = {}) {
+  const entry = { id: genId('elog'), business_id: BUSINESS_ID, entity_type: entityType, entity_id: entityId, event_type: eventType, metadata, created_at: new Date().toISOString() };
+  state.event_logs.push(entry);
+  db.from('event_logs').insert({ business_id: BUSINESS_ID, entity_type: entityType, entity_id: entityId, event_type: eventType, metadata, created_at: entry.created_at })
+    .then(({ error }) => { if (error) console.error('[logEvent]', error); });
+}
+
+function fmtDate(iso) {
+  return new Date(parseTS(iso)).toLocaleDateString('tr-TR', { day:'numeric', month:'short', weekday:'short' });
+}
+function parseTS(iso) {
+  if (!iso) return 0;
+  const s = iso.replace(' ', 'T');
+  return new Date(/Z|[+-]\d{2}:?\d{2}$/.test(s) ? s : s + 'Z').getTime();
+}
+function fmtTime(iso) {
+  return new Date(parseTS(iso)).toLocaleTimeString('tr-TR', { hour:'2-digit', minute:'2-digit' });
+}
+function timeAgo(iso) {
+  const m = Math.floor((Date.now() - parseTS(iso)) / 60000);
+  if (m < 1) return 'az önce';
+  if (m < 60) return `${m} dk önce`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} sa önce`;
+  return `${Math.floor(h/24)} gün önce`;
+}
+
+// ─── SUPABASE INIT DATA ──────────────────────────────────────────
+
+async function initData() {
+  console.log('[initData started]');
+  const [leadsRes, slotsRes, apptsRes, custsRes, eventsRes, lcEventsRes, revenueRes, settingsRes, servicesRes] = await Promise.allSettled([
+    db.from('leads').select('*').order('created_at', { ascending: false }),
+    db.from('availability_slots').select('*').order('date').order('start_time'),
+    db.from('appointments').select('*').order('created_at', { ascending: false }),
+    db.from('customers').select('*').order('last_appointment_date', { ascending: false }),
+    db.from('event_logs').select('*').order('created_at'),
+    db.from('customer_lifecycle_events').select('*'),
+    db.from('revenue_records').select('*').order('created_at', { ascending: false }),
+    db.from('lifecycle_settings').select('*').eq('business_id', BUSINESS_ID).single(),
+    db.from('services').select('*').eq('business_id', BUSINESS_ID).order('created_at'),
+  ]);
+
+  const ok = (r) => r.status === 'fulfilled' && !r.value.error;
+
+  const dbStatusEl = document.getElementById('db-status-text');
+  if (ok(leadsRes)) {
+    state.leads = (leadsRes.value.data || []).map(l => ({
+      ...l,
+      full_name:       l.name,
+      source_platform: l.channel,
+      last_message_at: l.updated_at,
+    }));
+    console.log('[initData leads] Supabase:', state.leads.length, 'kayıt');
+    if (dbStatusEl) { dbStatusEl.textContent = 'Bağlı · Canlı veri'; dbStatusEl.style.color = '#22c55e'; }
+    const dot = document.getElementById('db-dot'); if (dot) { dot.style.background = '#22c55e'; dot.style.boxShadow = '0 0 6px rgba(34,197,94,0.6)'; }
+  } else {
+    if (leadsRes.status === 'fulfilled' && leadsRes.value.error)
+      console.error('[initData leads]', leadsRes.value.error);
+    else
+      console.warn('[initData leads] network hatası, mock korunuyor');
+    if (dbStatusEl) { dbStatusEl.textContent = 'Mock fallback aktif'; dbStatusEl.style.color = '#fbbf24'; }
+    const dot = document.getElementById('db-dot'); if (dot) dot.style.background = '#fbbf24';
+  }
+
+  if (ok(slotsRes)) {
+    state.slots = (slotsRes.value.data || []).map(s => ({
+      ...s,
+      starts_at: new Date(s.date + 'T' + s.start_time).toISOString(),
+      ends_at:   new Date(s.date + 'T' + s.end_time).toISOString(),
+    }));
+  } else if (slotsRes.status === 'fulfilled' && slotsRes.value.error)
+    console.error('[initData slots]', slotsRes.value.error);
+
+  if (ok(apptsRes)) {
+    state.appointments = (apptsRes.value.data || []).map(a => {
+      const slot = state.slots.find(s => s.id === a.slot_id);
+      return {
+        ...a,
+        appointment_status: a.status || 'scheduled',
+        service_name:       a.service_name || a.service || '—',
+        starts_at: slot ? slot.starts_at : (a.starts_at || a.created_at),
+        ends_at:   slot ? slot.ends_at   : (a.ends_at   || a.created_at),
+      };
+    });
+  } else if (apptsRes.status === 'fulfilled' && apptsRes.value.error)
+    console.error('[initData appts]', apptsRes.value.error);
+
+  if (ok(eventsRes))
+    state.event_logs = eventsRes.value.data || [];
+  else if (eventsRes.status === 'fulfilled' && eventsRes.value.error)
+    console.error('[initData events]', eventsRes.value.error);
+
+  if (ok(custsRes)) {
+    const lcData = ok(lcEventsRes) ? (lcEventsRes.value.data || []) : [];
+    const LC_MAP = { reminder_30: 'day30', winback_50: 'day50', campaign_75: 'day75' };
+    state.customers = custsRes.value.data.map(c => {
+      const lc = lcData.filter(e => e.customer_id === c.id);
+      const mkDay = (evType) => {
+        const ev = lc.find(e => e.event_type === evType);
+        return ev ? { status: 'sent', sent_at: ev.sent_at } : { status: 'pending', sent_at: null };
+      };
+      return {
+        ...c,
+        full_name:          c.name || c.full_name || 'İsimsiz',
+        source_platform:    c.source_platform || 'whatsapp',
+        last_service_name:  c.last_service_name || (() => {
+          const custName = c.name || c.full_name;
+          let lead = c.lead_id ? state.leads.find(l => l.id === c.lead_id) : null;
+          if (!lead && custName) lead = state.leads.find(l => l.name === custName);
+          let appts = lead
+            ? state.appointments.filter(ap => ap.lead_id === lead.id)
+            : state.appointments.filter(ap => c.id && ap.customer_id === c.id);
+          return appts.sort((x, y) => new Date(y.created_at || 0) - new Date(x.created_at || 0))[0]?.service_name || '—';
+        })(),
+        rebooked:           c.rebooked || false,
+        rebooked_at:        c.rebooked_at || null,
+        appointment_count:  c.appointment_count || 1,
+        last_appointment_at: c.last_appointment_date
+          ? c.last_appointment_date + 'T00:00:00'
+          : (c.last_appointment_at || new Date().toISOString()),
+        lifecycle_events: {
+          day30: mkDay('reminder_30'),
+          day50: mkDay('winback_50'),
+          day75: mkDay('campaign_75'),
+        },
+      };
+    });
+  } else if (custsRes.status === 'fulfilled' && custsRes.value.error)
+    console.error('[initData customers]', custsRes.value.error);
+
+  // Reconcile: lead'in aktif randevusu yoksa appointment_created → appointment_cancelled
+  state.leads.forEach(lead => {
+    if (lead.lead_status === 'appointment_created') {
+      const hasActive = state.appointments.some(a =>
+        a.lead_id === lead.id && !a.status?.startsWith('cancelled')
+      );
+      if (!hasActive) {
+        lead.lead_status = 'appointment_cancelled';
+        db.from('leads').update({ lead_status: 'appointment_cancelled' })
+          .eq('id', lead.id)
+          .then(({ error }) => { if (error) console.error('[reconcile lead]', error); });
+      }
+    }
+  });
+
+  // Reconcile: saati geçmiş scheduled randevular → completed + otomatik müşteri geçişi
+  const reconcileNow = new Date();
+  for (const appt of state.appointments) {
+    if (appt.status === 'scheduled' && new Date(appt.ends_at) < reconcileNow) {
+      appt.status = 'completed';
+      db.from('appointments').update({ status: 'completed' }).eq('id', appt.id)
+        .then(({ error }) => { if (error) console.error('[reconcile complete appt]', error); });
+
+      const lead = state.leads.find(l => l.id === appt.lead_id);
+      if (!lead) continue;
+
+      const apptDate = appt.ends_at ? appt.ends_at.split('T')[0] : reconcileNow.toISOString().split('T')[0];
+      const alreadyCustomer = state.customers.some(c =>
+        (lead.phone && c.phone === lead.phone) ||
+        ((lead.full_name || lead.name) && (c.full_name || c.name) === (lead.full_name || lead.name))
+      );
+      if (!alreadyCustomer) {
+        db.from('customers').insert({
+          name:                  lead.full_name || lead.name,
+          phone:                 lead.phone || null,
+          last_appointment_date: apptDate,
+        }).select().then(({ data, error }) => {
+          if (error) { console.error('[reconcile new customer]', error); return; }
+          if (data && data[0]) {
+            const row = data[0];
+            state.customers.unshift({
+              ...row,
+              full_name:          row.name,
+              source_platform:    lead.source_platform || 'whatsapp',
+              last_service_name:  appt.service_name || appt.service || '—',
+              rebooked:           false,
+              rebooked_at:        null,
+              last_appointment_at: apptDate + 'T00:00:00',
+              lifecycle_events: {
+                day30: { status: 'pending', sent_at: null },
+                day50: { status: 'pending', sent_at: null },
+                day75: { status: 'pending', sent_at: null },
+              },
+            });
+          }
+        });
+      }
+    }
+  }
+
+  if (revenueRes.status === 'fulfilled' && !revenueRes.value.error)
+    state.revenue = revenueRes.value.data || [];
+  else if (revenueRes.status === 'fulfilled' && revenueRes.value.error)
+    console.error('[initData revenue]', revenueRes.value.error);
+
+  if (settingsRes.status === 'fulfilled' && !settingsRes.value.error && settingsRes.value.data)
+    state.settings = { ...state.settings, ...settingsRes.value.data };
+  else
+    state.settings = { reminder_day: 30, winback_day: 50, campaign_day: 75,
+                       work_schedule: { 1:{open:true,start:'09:00',end:'18:00'}, 2:{open:true,start:'09:00',end:'18:00'}, 3:{open:true,start:'09:00',end:'18:00'}, 4:{open:true,start:'09:00',end:'18:00'}, 5:{open:true,start:'09:00',end:'18:00'}, 6:{open:false,start:'09:00',end:'18:00'}, 7:{open:false,start:'09:00',end:'18:00'} },
+                       business_name: '', instagram_handle: '', location: '', whatsapp_number: '' };
+
+  if (servicesRes.status === 'fulfilled' && !servicesRes.value.error)
+    state.services = servicesRes.value.data || [];
+  else
+    state.services = [];
+
+  console.log('[STATE AFTER INIT]', state);
+}
+
+const platformLabel = { whatsapp:'WhatsApp', instagram:'Instagram', instagram_dm:'Instagram', telegram:'Telegram', form:'Form', web_chatbot:'Web Chat' };
+const statusLabel    = { new:'Yeni', contacted:'İletişime Geçildi', engaged:'İlgileniyor', offered_slots:'Slot İletildi', appointment_created:'Randevu Var', appointment_completed:'Randevu Gerçekleşti', appointment_cancelled:'Randevu İptal Edildi', no_response:'Yanıt Yok', lost:'Kaybedildi', cancelled:'İptal' };
+const statusClass    = { new:'s-new', contacted:'s-contacted', engaged:'s-engaged', offered_slots:'s-offered', appointment_created:'s-created', appointment_completed:'s-engaged', appointment_cancelled:'s-cancelled', no_response:'s-no_resp', lost:'s-no_resp', cancelled:'s-cancelled' };
+
+// ─── RENDER LEADS ───────────────────────────────────────────────
+
+function renderLeads() {
+  const el = document.getElementById('leads-list');
+  if (!state.leads.length) {
+    el.innerHTML = `<div class="px-5 py-12 text-center text-sm" style="color:#6b6b8a;">Henüz lead yok. "Simulate Lead" ile test edin.</div>`;
+    return;
+  }
+  const nowForLeads = new Date();
+  const visibleLeads = state.leads.filter(l => l.source_platform !== 'booking_page');
+  if (!visibleLeads.length) {
+    el.innerHTML = `<div class="px-5 py-12 text-center text-sm" style="color:#6b6b8a;">Henüz lead yok. "Simulate Lead" ile test edin.</div>`;
+    return;
+  }
+  el.innerHTML = visibleLeads.map((l, i) => {
+    let displayStatus = l.lead_status;
+    const activeAppt = state.appointments.find(a => a.lead_id === l.id && !a.status?.startsWith('cancelled'));
+    if (activeAppt) {
+      displayStatus = new Date(activeAppt.ends_at) < nowForLeads ? 'appointment_completed' : 'appointment_created';
+    }
+    return `
+    <div class="grid items-center px-5 py-4 text-sm transition-colors hover:bg-white/[0.02] ${l._isNew ? 'row-new' : ''}"
+         onclick="openTimeline('${l.id}')"
+         style="grid-template-columns:2fr 1fr 1fr 2fr 1fr;cursor:pointer;${i < visibleLeads.length-1 ? 'border-bottom:1px solid #1e1e2e' : ''}">
+      <div>
+        <p class="font-medium" style="color:#e8e8f0;">${l.full_name}</p>
+        <p class="text-xs mt-0.5" style="color:#6b6b8a;">${l.phone || l.instagram_username || '—'}</p>
+      </div>
+      <div><span class="badge p-${l.source_platform}">${platformLabel[l.source_platform] || l.source_platform}</span></div>
+      <div><span class="text-xs" style="color:#b0b0c8;">${l.service_interest}</span></div>
+      <div>
+        <p class="text-xs truncate" style="color:#b0b0c8;max-width:220px;">${l.last_message}</p>
+        <p class="text-xs mt-0.5" style="color:#6b6b8a;">${timeAgo(l.last_message_at)}</p>
+      </div>
+      <div class="text-right">
+        <span class="badge ${statusClass[displayStatus] || 's-no_resp'}">${statusLabel[displayStatus] || displayStatus}</span>
+      </div>
+    </div>
+  `; }).join('');
+}
+
+// ─── RENDER SLOTS ────────────────────────────────────────────────
+
+function renderSlots() {
+  const el = document.getElementById('slots-grid');
+  el.innerHTML = state.slots.filter(s => {
+    if (parseTS(s.ends_at) < Date.now()) return false;
+    return true;
+  }).map(s => {
+    const avail     = s.status === 'available';
+    const isBlocked = s.status === 'blocked';
+    const isPast    = new Date(s.ends_at) < new Date();
+    const appt      = (!avail && !isBlocked && s.appointment_id) ? state.appointments.find(a => a.id === s.appointment_id) : null;
+    const lead      = appt ? state.leads.find(l => l.id === appt.lead_id) : null;
+
+    let borderColor, badgeStyle, badgeText;
+    if (isBlocked) {
+      borderColor = 'rgba(248,113,113,0.25)';
+      badgeStyle  = 'background:rgba(248,113,113,0.12);color:#f87171;border:1px solid rgba(248,113,113,0.25)';
+      badgeText   = 'Kapatıldı';
+    } else if (isPast && avail) {
+      borderColor = 'rgba(251,146,60,0.25)';
+      badgeStyle  = 'background:rgba(251,146,60,0.12);color:#fb923c;border:1px solid rgba(251,146,60,0.25)';
+      badgeText   = 'Süresi Doldu';
+    } else if (avail) {
+      borderColor = 'rgba(34,197,94,0.25)';
+      badgeStyle  = 'background:rgba(34,197,94,0.12);color:#22c55e;border:1px solid rgba(34,197,94,0.25)';
+      badgeText   = 'Müsait';
+    } else {
+      borderColor = 'rgba(107,107,138,0.2)';
+      badgeStyle  = 'background:rgba(107,107,138,0.12);color:#6b6b8a;border:1px solid rgba(107,107,138,0.25)';
+      badgeText   = 'Dolu';
+    }
+
+    return `
+      <div class="rounded-2xl p-5" style="background:linear-gradient(145deg,#13131e,#0f0f1a);border:1px solid ${borderColor};opacity:${avail && !isPast ? 1 : 0.7};">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <p class="font-semibold text-sm" style="color:#e8e8f0;${isPast && avail ? 'text-decoration:line-through;opacity:0.5;' : ''}">${fmtDate(s.starts_at)}</p>
+            <p class="text-xs mt-0.5" style="color:#6b6b8a;${isPast && avail ? 'text-decoration:line-through;opacity:0.5;' : ''}">${fmtTime(s.starts_at)} – ${fmtTime(s.ends_at)}</p>
+          </div>
+          <span class="badge" style="${badgeStyle}">${badgeText}</span>
+        </div>
+        ${lead ? `
+          <div class="rounded-xl px-3 py-2 mb-3 text-xs" style="background:#0a0a0f;border:1px solid #1e1e2e;">
+            <span style="color:#6b6b8a;">Randevu:</span>
+            <span class="ml-1 font-medium" style="color:#e8e8f0;">${lead.full_name}</span>
+            <span class="ml-1" style="color:#6b6b8a;">— ${appt.service_name}</span>
+          </div>` : ''}
+        ${avail && !isPast ? `
+          <button onclick="openBookingModal('${s.id}')"
+                  class="w-full py-2 rounded-xl text-xs font-semibold transition-all mt-1"
+                  style="background:rgba(124,92,252,0.12);border:1px solid rgba(124,92,252,0.25);color:#a78bfa;"
+                  onmouseover="this.style.background='rgba(124,92,252,0.22)'"
+                  onmouseout="this.style.background='rgba(124,92,252,0.12)'">
+            + Randevu Oluştur
+          </button>
+          <button onclick="closeSlot('${s.id}')"
+                  class="w-full py-1.5 rounded-xl text-xs font-medium transition-all mt-1.5"
+                  style="background:rgba(248,113,113,0.06);border:1px solid rgba(248,113,113,0.18);color:#f87171;"
+                  onmouseover="this.style.background='rgba(248,113,113,0.14)'"
+                  onmouseout="this.style.background='rgba(248,113,113,0.06)'">
+            Slotu Kapat
+          </button>` : isBlocked ? `
+          <button onclick="reopenSlot('${s.id}')"
+                  class="w-full py-2 rounded-xl text-xs font-semibold transition-all mt-1"
+                  style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.22);color:#22c55e;"
+                  onmouseover="this.style.background='rgba(34,197,94,0.16)'"
+                  onmouseout="this.style.background='rgba(34,197,94,0.08)'">
+            Yeniden Aç
+          </button>` : avail && isPast ? `
+          <div class="w-full py-2 rounded-xl text-xs text-center mt-1" style="color:#fb923c;background:rgba(251,146,60,0.06);">
+            Süresi doldu
+          </div>` : `
+          <div class="w-full py-2 rounded-xl text-xs text-center mt-1" style="color:#6b6b8a;background:#0a0a0f;">
+            Slot dolu
+          </div>`}
+      </div>
+    `;
+  }).join('');
+}
+
+// ─── CLOSE / REOPEN SLOT ─────────────────────────────────────────
+
+function closeSlot(slotId) {
+  const s = state.slots.find(sl => sl.id === slotId);
+  if (!s) return;
+  s.status = 'blocked';
+  db.from('availability_slots').update({ status: 'blocked' }).eq('id', slotId)
+    .then(({ error }) => { if (error) console.error('[closeSlot]', error); });
+  logEvent('slot', slotId, 'slot_blocked', {});
+  renderSlots(); updateKPIs();
+  showToast('Slot kapatıldı');
+}
+
+function reopenSlot(slotId) {
+  const s = state.slots.find(sl => sl.id === slotId);
+  if (!s) return;
+  s.status = 'available';
+  db.from('availability_slots').update({ status: 'available' }).eq('id', slotId)
+    .then(({ error }) => { if (error) console.error('[reopenSlot]', error); });
+  logEvent('slot', slotId, 'slot_reopened', {});
+  renderSlots(); updateKPIs();
+  showToast('Slot yeniden açıldı');
+}
+
+// ─── RENDER APPOINTMENTS ─────────────────────────────────────────
+
+let apptFilter = 'active';
+
+function setApptFilter(f) {
+  apptFilter = f;
+  ['active','past','cancelled'].forEach(v => {
+    const btn = document.getElementById('filter-' + v);
+    if (!btn) return;
+    const on = v === f;
+    btn.style.background  = on ? 'rgba(124,92,252,0.2)'  : 'rgba(124,92,252,0.05)';
+    btn.style.borderColor = on ? 'rgba(124,92,252,0.5)'  : 'rgba(124,92,252,0.15)';
+    btn.style.color       = on ? '#a78bfa' : '#6b6b8a';
+  });
+  renderAppointments();
+}
+
+function renderAppointments() {
+  const el = document.getElementById('appointments-list');
+  if (!state.appointments.length) {
+    el.innerHTML = `<div class="px-5 py-12 text-center text-sm" style="color:#6b6b8a;">Henüz randevu yok. Slot sayfasından randevu oluşturun.</div>`;
+    return;
+  }
+
+  const now = new Date();
+  const filtered = state.appointments.filter(a => {
+    const past      = new Date(a.ends_at) < now;
+    const cancelled = a.status?.startsWith('cancelled');
+    const completed = a.status === 'completed' || (!cancelled && past);
+    if (apptFilter === 'active')    return !cancelled && !completed;
+    if (apptFilter === 'past')      return !cancelled && completed;
+    if (apptFilter === 'cancelled') return cancelled;
+    return true;
+  });
+
+  if (!filtered.length) {
+    el.innerHTML = `<div class="px-5 py-12 text-center text-sm" style="color:#6b6b8a;">Bu filtrede randevu yok.</div>`;
+    return;
+  }
+
+  el.innerHTML = filtered.map((a, i) => {
+    const lead      = state.leads.find(l => l.id === a.lead_id);
+    const cancelled = a.status?.startsWith('cancelled');
+    const isPast    = new Date(a.ends_at) < now;
+    const noShow     = a.status === 'no_show';
+    const completed  = a.status === 'completed' || noShow || (a.status === 'scheduled' && !cancelled && isPast);
+
+    let badgeClass, badgeText;
+    if (noShow)          { badgeClass = 's-cancelled'; badgeText = 'Gelmedi'; }
+    else if (cancelled)  { badgeClass = 's-cancelled'; badgeText = 'İptal'; }
+    else if (completed)  { badgeClass = 's-engaged';   badgeText = 'Gerçekleşti'; }
+    else                 { badgeClass = 's-created';   badgeText = 'Planlandı'; }
+
+    const canCancel     = a.status === 'scheduled' && !isPast;
+    const canMarkNoShow = a.status === 'scheduled' && isPast;
+    const leadName   = lead ? lead.full_name : '—';
+
+    return `
+      <div class="grid items-center px-5 py-4 text-sm hover:bg-white/[0.02] transition-colors ${a._isNew ? 'row-new' : ''}"
+           style="grid-template-columns:2fr 1.2fr 1.5fr 1fr 90px;${i < filtered.length-1 ? 'border-bottom:1px solid #1e1e2e' : ''};opacity:${cancelled ? 0.55 : 1};">
+        <div>
+          <p class="font-medium" style="color:#e8e8f0;">${leadName}</p>
+          <p class="text-xs mt-0.5" style="color:#6b6b8a;">${lead ? (platformLabel[lead.source_platform] || lead.source_platform) : ''}</p>
+        </div>
+        <div>
+          <p class="text-xs font-medium" style="color:#e8e8f0;">${fmtDate(a.starts_at)}</p>
+          <p class="text-xs mt-0.5" style="color:#6b6b8a;">${fmtTime(a.starts_at)}</p>
+        </div>
+        <div><span class="text-xs" style="color:#b0b0c8;">${a.service_name}</span></div>
+        <div>
+          <span class="badge ${badgeClass}">${badgeText}</span>
+        </div>
+        <div class="text-right">
+          ${canCancel ? `
+          <button onclick="cancelAppointment('${a.id}')"
+                  class="px-2 py-1 rounded-lg text-xs font-medium transition-all"
+                  style="background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.2);color:#f87171;"
+                  onmouseover="this.style.background='rgba(248,113,113,0.18)'"
+                  onmouseout="this.style.background='rgba(248,113,113,0.08)'">
+            İptal Et
+          </button>` : canMarkNoShow ? `
+          <button onclick="markNoShow('${a.id}')"
+                  class="px-2 py-1 rounded-lg text-xs font-medium transition-all"
+                  style="background:rgba(251,191,36,0.08);border:1px solid rgba(251,191,36,0.2);color:#fbbf24;"
+                  onmouseover="this.style.background='rgba(251,191,36,0.18)'"
+                  onmouseout="this.style.background='rgba(251,191,36,0.08)'">
+            Gelmedi
+          </button>` : `<span class="text-xs" style="color:#6b6b8a;">—</span>`}
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function openPaymentModal(customerId, service, customerName) {
+  const amount = prompt(`${customerName} — ${service}\nÖdeme tutarı (TL):`);
+  if (!amount || isNaN(parseFloat(amount))) return;
+
+  // En son appointment_id'yi bul (revenue_records tablosu sadece appointment_id ve amount tutuyor)
+  const cust = state.customers.find(c => c.id === customerId);
+  const custName = cust?.name || cust?.full_name;
+  const lead = custName ? state.leads.find(l => l.name === custName) : null;
+  const appt = lead
+    ? state.appointments.filter(a => a.lead_id === lead.id).sort((a, b) => new Date(b.created_at||0) - new Date(a.created_at||0))[0]
+    : null;
+
+  const { error } = await db.from('revenue_records').insert({
+    appointment_id: appt?.id || null,
+    amount: parseFloat(amount),
+  });
+  if (!error) {
+    state.revenue.push({ appointment_id: appt?.id || null, amount: parseFloat(amount) });
+    showToast('Ödeme kaydedildi');
+    refreshDashboard();
+  } else {
+    alert('Hata: ' + error.message);
+  }
+}
+
+// ─── KPIs ────────────────────────────────────────────────────────
+
+function updateKPIs() {
+  const visibleLeads = state.leads.filter(l => l.source_platform !== 'booking_page');
+  document.getElementById('kpi-total').textContent  = visibleLeads.length;
+  document.getElementById('kpi-new').textContent    = visibleLeads.filter(l => l.lead_status === 'new').length;
+  const kpiNow = new Date();
+  const futureAvailSlots = state.slots.filter(s => s.status === 'available' && new Date(s.ends_at) >= kpiNow).length;
+  const activeAppts = state.appointments.filter(a => !a.status?.startsWith('cancelled') && a.status !== 'completed' && new Date(a.ends_at) >= kpiNow).length;
+  document.getElementById('kpi-slots').textContent  = futureAvailSlots;
+  document.getElementById('kpi-appts').textContent  = activeAppts;
+  document.getElementById('badge-leads').textContent = visibleLeads.length;
+  document.getElementById('badge-slots').textContent = futureAvailSlots;
+  document.getElementById('badge-appts').textContent = activeAppts;
+  document.getElementById('badge-customers').textContent = (state.customers || []).length;
+}
+
+// ─── SIMULATE LEAD ───────────────────────────────────────────────
+
+const RAND_NAMES     = ['Derya Çelik','Büşra Koç','Gamze Polat','Neslihan Öztürk','Esra Yıldız','Tuba Arslan','Hande Kılıç','Cansu Demir','Sibel Yurt'];
+const RAND_SERVICES  = ['Protez Tırnak','Lazer Epilasyon','Cilt Bakımı','Saç Boyası','Kalıcı Makyaj','SPA Masajı','Kaş Tasarımı','Kirpik Lifting'];
+const RAND_PLATFORMS = ['whatsapp','instagram','form'];
+const RAND_MESSAGES  = [
+  'Merhaba, bilgi almak istiyorum.',
+  'Bu hafta randevu alabilir miyim?',
+  'Fiyat listesi gönderebilir misiniz?',
+  'Müsait saatler nelerdir?',
+  'Hizmetleriniz hakkında bilgi almak istiyorum.',
+];
+
+function simulateLead() {
+  const platform = RAND_PLATFORMS[Math.floor(Math.random() * RAND_PLATFORMS.length)];
+  const name     = RAND_NAMES[Math.floor(Math.random() * RAND_NAMES.length)];
+  const newLead  = {
+    id: genId('lead'), business_id: 'biz-demo',
+    full_name: name,
+    phone: platform === 'whatsapp' ? `+90 5${Math.floor(Math.random()*40+10)} ${Math.floor(Math.random()*900+100)} ${Math.floor(Math.random()*90+10)} ${Math.floor(Math.random()*90+10)}` : null,
+    instagram_username: platform === 'instagram' ? `@${name.toLowerCase().replace(' ','').replace('ş','s').replace('ç','c').replace('ğ','g').replace('ü','u').replace('ö','o').replace('ı','i')}${Math.floor(Math.random()*99)}` : null,
+    telegram_username: null,
+    source_platform: platform,
+    service_interest: RAND_SERVICES[Math.floor(Math.random() * RAND_SERVICES.length)],
+    lead_status: 'new',
+    last_message: RAND_MESSAGES[Math.floor(Math.random() * RAND_MESSAGES.length)],
+    last_message_at: new Date().toISOString(),
+    created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    _isNew: true,
+  };
+
+  state.leads.unshift(newLead);
+  db.from('leads').insert({
+    business_id:      '11111111-1111-1111-1111-111111111111',
+    name:             newLead.full_name,
+    phone:            newLead.phone,
+    channel:          newLead.source_platform,
+    service_interest: newLead.service_interest,
+    lead_status:      newLead.lead_status,
+    last_message:     newLead.last_message,
+  }).select().then(({ data, error }) => {
+    if (error) {
+      console.error('[simulateLead insert]', error);
+      showToast("Supabase insert hatası — console'u kontrol et");
+    } else {
+      if (data?.[0]) Object.assign(newLead, { ...data[0], full_name: data[0].name, source_platform: data[0].channel });
+      showToast("Lead Supabase'e eklendi");
+    }
+  });
+  logEvent('lead', newLead.id, 'lead_created', { source_platform: newLead.source_platform });
+
+  renderLeads();
+  updateKPIs();
+  showPage('leads');
+  showToast(`Yeni lead geldi: ${newLead.full_name} (${platformLabel[newLead.source_platform]})`);
+  setTimeout(() => { newLead._isNew = false; }, 2500);
+
+  setTimeout(() => {
+    newLead.lead_status = 'contacted';
+    newLead.updated_at = new Date().toISOString();
+    db.from('leads').update({ lead_status: 'contacted', updated_at: newLead.updated_at })
+      .eq('id', newLead.id)
+      .then(({ error }) => { if (error) console.error('[simulateLead contacted]', error); });
+    logEvent('lead', newLead.id, 'auto_message_sent', { channel: newLead.source_platform, message: 'Merhaba! Size nasıl yardımcı olabiliriz?' });
+    renderLeads();
+    updateKPIs();
+    showToast('Otomatik mesaj gönderildi');
+  }, 1000);
+
+  setTimeout(() => {
+    newLead.lead_status = 'offered_slots';
+    newLead.updated_at = new Date().toISOString();
+    db.from('leads').update({ lead_status: 'offered_slots', updated_at: newLead.updated_at })
+      .eq('id', newLead.id)
+      .then(({ error }) => { if (error) console.error('[simulateLead offered_slots]', error); });
+    logEvent('lead', newLead.id, 'slots_offered', { slot_count: state.slots.filter(s => s.status === 'available').length });
+    renderLeads();
+    updateKPIs();
+    showToast('Slot önerildi — müşteri onayı bekleniyor');
+  }, 2000);
+}
+
+// ─── BOOKING MODAL ───────────────────────────────────────────────
+
+function openBookingModal(slotId) {
+  const slot = state.slots.find(s => s.id === slotId);
+  if (!slot || new Date(slot.ends_at) < new Date()) {
+    showToast('Bu slotun süresi dolmuş — randevu oluşturulamaz.');
+    return;
+  }
+  selectedSlotId = slotId;
+
+  document.getElementById('modalSlotInfo').innerHTML = `
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+           style="background:rgba(34,197,94,0.12);">
+        <svg class="w-5 h-5" fill="none" stroke="#22c55e" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+        </svg>
+      </div>
+      <div>
+        <p class="font-semibold text-sm" style="color:#e8e8f0;">${fmtDate(slot.starts_at)}</p>
+        <p class="text-xs mt-0.5" style="color:#6b6b8a;">${fmtTime(slot.starts_at)} – ${fmtTime(slot.ends_at)}</p>
+      </div>
+    </div>
+  `;
+
+  const eligible = state.leads.filter(l => l.lead_status !== 'appointment_created');
+  const sel = document.getElementById('leadSelect');
+  sel.innerHTML = '<option value="">Lead seçin...</option>' +
+    eligible.map(l => `<option value="${l.id}">${l.full_name} — ${l.service_interest} (${platformLabel[l.source_platform]})</option>`).join('');
+
+  document.getElementById('bookingModal').classList.remove('hidden');
+}
+
+function closeModalOverlay(e) {
+  if (e.target === document.getElementById('bookingModal'))
+    document.getElementById('bookingModal').classList.add('hidden');
+}
+
+function confirmBooking() {
+  const leadId = document.getElementById('leadSelect').value;
+  if (!leadId) { showToast('Lütfen bir lead seçin.'); return; }
+
+  const slot = state.slots.find(s => s.id === selectedSlotId);
+  const lead = state.leads.find(l => l.id === leadId);
+
+  document.getElementById('bookingModal').classList.add('hidden');
+  showToast('Randevu kaydediliyor...');
+
+  const now = new Date().toISOString();
+
+  db.from('appointments').insert({
+    lead_id:  leadId,
+    slot_id:  selectedSlotId,
+    service:  lead.service_interest,
+    status:   'scheduled',
+  }).select().then(({ data, error }) => {
+    if (error) {
+      console.error('[confirmBooking appt insert]', error);
+      showToast('Randevu oluşturulamadı — ' + (error.message || 'Supabase hatası'));
+      return;
+    }
+
+    const saved  = data[0];
+    const apptId = saved.id;
+
+    db.from('availability_slots')
+      .update({ status: 'booked', appointment_id: apptId })
+      .eq('id', selectedSlotId)
+      .then(({ error }) => { if (error) console.error('[confirmBooking slot]', error); });
+
+    db.from('leads')
+      .update({ lead_status: 'appointment_created', updated_at: now })
+      .eq('id', leadId)
+      .then(({ error }) => { if (error) console.error('[confirmBooking lead]', error); });
+
+    const newAppt = {
+      ...saved,
+      appointment_status: saved.status       || 'scheduled',
+      service_name:       saved.service_name || saved.service || lead.service_interest,
+      starts_at:          slot.starts_at,
+      ends_at:            slot.ends_at,
+      _isNew: true,
+    };
+
+    state.appointments.push(newAppt);
+    slot.status         = 'booked';
+    slot.appointment_id = apptId;
+    lead.lead_status    = 'appointment_created';
+    lead.updated_at     = now;
+
+    logEvent('appointment', apptId,        'appointment_created',  { lead_id: leadId, slot_id: selectedSlotId });
+    logEvent('slot',        selectedSlotId, 'slot_booked',          { appointment_id: apptId });
+    logEvent('lead',        leadId,         'lead_status_updated',  { new_status: 'appointment_created' });
+
+    renderLeads();
+    renderSlots();
+    renderAppointments();
+    updateKPIs();
+    showToast(`Randevu oluşturuldu — ${lead.full_name}, ${fmtDate(slot.starts_at)} ${fmtTime(slot.starts_at)}`);
+    showPage('appointments');
+    setTimeout(() => { newAppt._isNew = false; }, 2500);
+  });
+}
+
+// ─── TIMELINE ────────────────────────────────────────────────────
+
+const TL_CFG = {
+  lead_created:         { label: 'Lead oluşturuldu',          color: '#00d4ff' },
+  auto_message_sent:    { label: 'Otomatik mesaj gönderildi', color: '#fbbf24' },
+  slots_offered:        { label: 'Slot önerildi',             color: '#fb923c' },
+  appointment_created:  { label: 'Randevu oluşturuldu',       color: '#22c55e' },
+  appointment_cancelled:{ label: 'Randevu iptal edildi',      color: '#f87171' },
+  slot_reopened:        { label: 'Slot tekrar açıldı',        color: '#f87171' },
+  slot_booked:          { label: 'Slot rezerve edildi',       color: '#7c5cfc' },
+  lead_status_updated:  { label: 'Durum güncellendi',         color: '#6b6b8a' },
+  slot_created:         { label: 'Slot oluşturuldu',          color: '#22c55e' },
+};
+
+function openTimeline(leadId) {
+  const lead   = state.leads.find(l => l.id === leadId);
+  if (!lead) return;
+  const events = state.event_logs
+    .filter(e => e.entity_id === leadId || (e.metadata && e.metadata.lead_id === leadId))
+    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+
+  document.getElementById('tlLeadName').textContent = lead.full_name;
+  document.getElementById('tlLeadSub').textContent  = `${platformLabel[lead.source_platform] || lead.source_platform} — ${lead.service_interest}`;
+
+  document.getElementById('tlContent').innerHTML = events.length
+    ? events.map((e, i) => {
+        const cfg = TL_CFG[e.event_type] || { label: e.event_type, color: '#6b6b8a' };
+        return `
+          <div class="flex gap-3 ${i < events.length - 1 ? 'mb-5' : ''}">
+            <div class="flex flex-col items-center flex-shrink-0">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center"
+                   style="background:rgba(0,0,0,0.4);border:2px solid ${cfg.color};box-shadow:0 0 8px ${cfg.color}44;">
+                <div class="w-2 h-2 rounded-full" style="background:${cfg.color};"></div>
+              </div>
+              ${i < events.length - 1 ? `<div class="w-px flex-1 mt-1" style="background:#1e1e2e;min-height:12px;"></div>` : ''}
+            </div>
+            <div class="pt-1 pb-1">
+              <p class="text-sm font-medium leading-tight" style="color:#e8e8f0;">${cfg.label}</p>
+              <p class="text-xs mt-1" style="color:#6b6b8a;">${timeAgo(e.created_at)}</p>
+            </div>
+          </div>`;
+      }).join('')
+    : `<p class="text-sm py-8 text-center" style="color:#6b6b8a;">Henüz kayıt yok.</p>`;
+
+  document.getElementById('timelineOverlay').classList.remove('hidden');
+  document.getElementById('timelinePanel').classList.add('open');
+}
+
+function closeTimeline() {
+  document.getElementById('timelineOverlay').classList.add('hidden');
+  document.getElementById('timelinePanel').classList.remove('open');
+}
+
+// ─── CANCEL APPOINTMENT ──────────────────────────────────────────
+
+function cancelAppointment(apptId) {
+  const appt = state.appointments.find(a => a.id === apptId);
+  if (!appt || appt.status.startsWith('cancelled')) return;
+
+  const slot = state.slots.find(s => s.id === appt.slot_id);
+  const lead = state.leads.find(l => l.id === appt.lead_id);
+
+  appt.status = 'cancelled';
+  appt.updated_at = new Date().toISOString();
+
+  if (slot) { slot.status = 'available'; slot.appointment_id = null; }
+  if (lead) { lead.lead_status = 'appointment_cancelled'; lead.updated_at = new Date().toISOString(); }
+
+  const now = appt.updated_at;
+  db.from('appointments').update({ status: 'cancelled' }).eq('id', apptId).then(({ error }) => { if (error) console.error('[cancelAppointment appt]', error); });
+  db.from('availability_slots').update({ status: 'available', appointment_id: null }).eq('id', appt.slot_id).then(({ error }) => { if (error) console.error('[cancelAppointment slot]', error); });
+  if (appt.lead_id) db.from('leads').update({ lead_status: 'appointment_cancelled', updated_at: now }).eq('id', appt.lead_id).then(({ error }) => { if (error) console.error('[cancelAppointment lead]', error); });
+
+  logEvent('appointment', apptId, 'appointment_cancelled', { reason: 'cancelled_by_business' });
+  logEvent('slot', appt.slot_id, 'slot_reopened', { appointment_id: apptId });
+  logEvent('lead', appt.lead_id, 'lead_status_updated', { new_status: 'appointment_cancelled' });
+
+  renderLeads();
+  renderSlots();
+  renderAppointments();
+  updateKPIs();
+  showToast('Randevu iptal edildi — slot tekrar müsait');
+}
+
+// ─── MARK NO-SHOW ────────────────────────────────────────────────
+
+async function markNoShow(apptId) {
+  const appt = state.appointments.find(a => a.id === apptId);
+  if (!appt || appt.status !== 'scheduled') return;
+
+  appt.status = 'no_show';
+  db.from('appointments').update({ status: 'no_show' }).eq('id', apptId).then(({ error }) => { if (error) console.error('[markNoShow appt]', error); });
+
+  if (appt.lead_id) {
+    db.from('customers').update({ lifecycle_status: 'lost' }).eq('lead_id', appt.lead_id).then(({ error }) => { if (error) console.error('[markNoShow customer]', error); });
+    state.customers = state.customers.filter(c => c.lead_id !== appt.lead_id);
+  }
+
+  fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-noshow-notify', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      lead_id:        appt.lead_id,
+      appointment_id: apptId,
+      service_name:   appt.service_name,
+      slot_date:      fmtDate(appt.starts_at),
+      slot_time:      fmtTime(appt.starts_at)
+    })
+  }).catch(() => {});
+
+  renderAppointments();
+  renderCustomers();
+  showToast('No-show olarak işaretlendi — müşteriye mesaj gönderildi');
+}
+
+// ─── ADD CUSTOMER ────────────────────────────────────────────────
+
+function openAddCustomerModal() {
+  ['custName','custPhone','custDate','custService'].forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('custChannel').value = 'whatsapp';
+  document.getElementById('addCustomerModal').classList.remove('hidden');
+}
+
+function confirmAddCustomer() {
+  const name    = document.getElementById('custName').value.trim();
+  const phone   = document.getElementById('custPhone').value.trim() || null;
+  const date    = document.getElementById('custDate').value;
+  const service = document.getElementById('custService').value.trim() || '—';
+  const channel = document.getElementById('custChannel').value;
+
+  if (!name) { showToast('Müşteri adı zorunlu.'); return; }
+  if (!date) { showToast('Son randevu tarihi zorunlu.'); return; }
+
+  db.from('customers').insert({ name, phone, last_appointment_date: date }).select()
+    .then(({ data, error }) => {
+      if (error) {
+        console.error('[addCustomer]', error);
+        showToast("Kayıt hatası — console'u kontrol et");
+        return;
+      }
+      const row = data?.[0] || { name, phone, last_appointment_date: date };
+      const newCust = {
+        ...row,
+        full_name:          row.name,
+        source_platform:    channel,
+        last_service_name:  service,
+        last_appointment_at: row.last_appointment_date + 'T00:00:00',
+        lifecycle_events: {
+          day30: { status: 'pending', sent_at: null },
+          day50: { status: 'pending', sent_at: null },
+          day75: { status: 'pending', sent_at: null },
+        },
+        rebooked: false, rebooked_at: null,
+      };
+      state.customers.unshift(newCust);
+      renderCustomers();
+      updateKPIs();
+      document.getElementById('addCustomerModal').classList.add('hidden');
+      showToast('Müşteri eklendi');
+    });
+}
+
+// ─── ADD SLOT ────────────────────────────────────────────────────
+
+const TR_DAYS   = ['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+const TR_MONTHS = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
+let _slotWeekStart = getMondayOfWeek(new Date());
+
+function getMondayOfWeek(d) {
+  const dt = new Date(d); dt.setHours(0,0,0,0);
+  const day = dt.getDay();
+  dt.setDate(dt.getDate() - (day === 0 ? 6 : day - 1));
+  return dt;
+}
+
+function shiftSlotWeek(dir) {
+  _slotWeekStart = new Date(_slotWeekStart);
+  _slotWeekStart.setDate(_slotWeekStart.getDate() + dir * 7);
+  renderSlotWeek();
+}
+
+function renderSlotWeek() {
+  const days = Array.from({length:7}, (_, i) => {
+    const d = new Date(_slotWeekStart); d.setDate(d.getDate() + i); return d;
+  });
+  const fmt = d => `${d.getDate()} ${TR_MONTHS[d.getMonth()]}`;
+  document.getElementById('slotWeekLabel').textContent = `${fmt(days[0])} – ${fmt(days[6])}, ${days[0].getFullYear()}`;
+
+  const grid = document.getElementById('slotDayGrid');
+  const todayMidnight = new Date(); todayMidnight.setHours(0,0,0,0);
+  grid.innerHTML = days.map((d, i) => {
+    const pad2 = n => String(n).padStart(2,'0');
+    const iso = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+    const isWeekend = i >= 5;
+    const isPast = d < todayMidnight;
+    const borderColor = isPast ? '#1e1e2e' : (isWeekend ? '#1e1e2e' : 'rgba(34,197,94,0.2)');
+    return `
+      <label class="flex flex-col items-center gap-1 rounded-xl py-2.5 transition-all slot-day-label"
+             style="background:#0a0a0f;border:1px solid ${borderColor};${isPast ? 'opacity:0.4;cursor:default;' : 'cursor:pointer;'}">
+        <span class="text-xs" style="color:#6b6b8a;">${TR_DAYS[i]}</span>
+        <span class="text-sm font-semibold" style="color:#e8e8f0;">${d.getDate()}</span>
+        <input type="checkbox" class="slot-day-cb w-3.5 h-3.5 accent-green-500"
+               data-date="${iso}" ${(!isPast && !isWeekend) ? 'checked' : ''}
+               ${isPast ? 'disabled' : 'onchange="updateSlotPreview()"'} />
+      </label>`;
+  }).join('');
+  updateSlotPreview();
+}
+
+function updateSlotTypeUI() {
+  const type = document.querySelector('input[name="slotType"]:checked')?.value;
+  document.getElementById('halfdayOpts').classList.toggle('hidden', type !== 'halfday');
+  document.getElementById('manualTimeOpts').classList.toggle('hidden', type !== 'manual');
+  updateSlotPreview();
+}
+
+function updateSlotTypeBorder() {
+  document.querySelectorAll('input[name="slotType"]').forEach(r => {
+    const lbl = r.closest('label');
+    if (lbl) lbl.style.borderColor = r.checked ? 'rgba(34,197,94,0.4)' : '#1e1e2e';
+  });
+}
+
+function updateSlotPreview() {
+  const selectedDays = document.querySelectorAll('.slot-day-cb:checked').length;
+  const type = document.querySelector('input[name="slotType"]:checked')?.value;
+  let slotsPerDay = 0;
+  if (type === 'fullday')  slotsPerDay = 9;
+  else if (type === 'halfday') slotsPerDay = 4;
+  else if (type === 'manual')  slotsPerDay = 1;
+  const total = selectedDays * slotsPerDay;
+  document.getElementById('slotPreview').textContent = total > 0
+    ? `${selectedDays} gün × ${slotsPerDay} slot = ${total} slot oluşturulacak`
+    : 'Gün ve slot tipi seçin';
+}
+
+function openAddSlotModal() {
+  _slotWeekStart = getMondayOfWeek(new Date());
+  document.querySelectorAll('input[name="slotType"]').forEach(r => r.checked = false);
+  document.getElementById('halfdayOpts').classList.add('hidden');
+  document.getElementById('manualTimeOpts').classList.add('hidden');
+  const hint = document.getElementById('fullday-time-hint');
+  if (hint) hint.textContent = 'Her günün çalışma saatine göre saatlik slotlar';
+  renderSlotWeek();
+  document.getElementById('addSlotModal').classList.remove('hidden');
+}
+
+function makeSlot(dateObj, startH, startM, endH, endM) {
+  const s = new Date(dateObj); s.setHours(startH, startM, 0, 0);
+  const e = new Date(dateObj); e.setHours(endH,   endM,   0, 0);
+  return { id: genId('slot'), business_id: BUSINESS_ID, starts_at: s.toISOString(), ends_at: e.toISOString(), status:'available', appointment_id:null, created_at: new Date().toISOString() };
+}
+
+function _slotKey(s) {
+  if (s.date && s.start_time) return `${s.date}|${s.start_time.slice(0,5)}`;
+  const sd = new Date(s.starts_at);
+  const p = n => String(n).padStart(2,'0');
+  return `${sd.getFullYear()}-${p(sd.getMonth()+1)}-${p(sd.getDate())}|${p(sd.getHours())}:${p(sd.getMinutes())}`;
+}
+
+function confirmAddSlot() {
+  const _today = new Date(); _today.setHours(0,0,0,0);
+  const selectedDates = [...document.querySelectorAll('.slot-day-cb:checked')]
+    .map(cb => new Date(cb.dataset.date + 'T00:00:00'))
+    .filter(d => d >= _today);
+  const type = document.querySelector('input[name="slotType"]:checked')?.value;
+
+  if (!selectedDates.length) { showToast('En az bir gün seçin.'); return; }
+  if (!type) { showToast('Slot tipi seçin.'); return; }
+
+  const newSlots = [];
+
+  selectedDates.forEach(day => {
+    if (type === 'fullday') {
+      const schedule = state.settings.work_schedule || {};
+      const js = day.getDay(); // 0=Paz(JS)
+      const dayKey = js === 0 ? 7 : js; // 1=Pzt...7=Paz
+      const ds = schedule[dayKey] || schedule[String(dayKey)] || { open: true, start: '09:00', end: '18:00' };
+      if (ds.open === false) { showToast(`Seçili gün kapalı olarak işaretlenmiş.`); return; }
+      const [wSh, wSm = 0] = (ds.start || '09:00').split(':').map(Number);
+      const [wEh, wEm = 0] = (ds.end   || '18:00').split(':').map(Number);
+      for (let m = wSh * 60 + wSm; m < wEh * 60 + wEm; m += 30) {
+        const sh = Math.floor(m / 60), sm = m % 60, em = m + 30;
+        newSlots.push(makeSlot(day, sh, sm, Math.floor(em / 60), em % 60));
+      }
+    } else if (type === 'halfday') {
+      const sub = document.querySelector('input[name="halfdayType"]:checked')?.value;
+      if (!sub) { showToast('Sabah mı öğleden sonra mı seçin.'); return; }
+      const [from, to] = sub === 'morning' ? [9, 13] : [13, 18];
+      for (let m = from * 60; m < to * 60; m += 30) {
+        const sh = Math.floor(m / 60), sm = m % 60, em = m + 30;
+        newSlots.push(makeSlot(day, sh, sm, Math.floor(em / 60), em % 60));
+      }
+    } else if (type === 'manual') {
+      const sv = document.getElementById('manualStart').value;
+      const ev = document.getElementById('manualEnd').value;
+      if (!sv || !ev) { showToast('Başlangıç ve bitiş saatini girin.'); return; }
+      const [sh, sm] = sv.split(':').map(Number);
+      const [eh, em] = ev.split(':').map(Number);
+      if (sh * 60 + sm >= eh * 60 + em) { showToast('Bitiş saati başlangıçtan sonra olmalı.'); return; }
+      for (let m = sh * 60 + sm; m < eh * 60 + em; m += 30) {
+        const s = Math.floor(m / 60), sm2 = m % 60, em2 = m + 30;
+        newSlots.push(makeSlot(day, s, sm2, Math.floor(em2 / 60), em2 % 60));
+      }
+    }
+  });
+
+  if (!newSlots.length) return;
+
+  // Mükerrer slot engeli
+  const existingKeys = new Set(state.slots.map(_slotKey));
+  const uniqueNewSlots = newSlots.filter(s => !existingKeys.has(_slotKey(s)));
+  const skipped = newSlots.length - uniqueNewSlots.length;
+  if (skipped > 0) showToast(`${skipped} slot zaten mevcut, atlandı.`);
+  if (!uniqueNewSlots.length) { document.getElementById('addSlotModal').classList.add('hidden'); return; }
+
+  uniqueNewSlots.forEach(s => { state.slots.push(s); logEvent('slot', s.id, 'slot_created', { starts_at: s.starts_at }); });
+
+  const slotsForDB = uniqueNewSlots.map(s => {
+    const sd = new Date(s.starts_at), ed = new Date(s.ends_at);
+    const pad = (n) => String(n).padStart(2, '0');
+    return {
+      business_id: BUSINESS_ID,
+      date:       `${sd.getFullYear()}-${pad(sd.getMonth()+1)}-${pad(sd.getDate())}`,
+      start_time: `${pad(sd.getHours())}:${pad(sd.getMinutes())}:00`,
+      end_time:   `${pad(ed.getHours())}:${pad(ed.getMinutes())}:00`,
+      status: s.status, appointment_id: s.appointment_id, created_at: s.created_at,
+    };
+  });
+  db.from('availability_slots').insert(slotsForDB).then(({ error }) => {
+    if (error) {
+      console.error('[confirmAddSlot insert]', error);
+      showToast('Slot kaydedilemedi: ' + error.message);
+    }
+  });
+
+  renderSlots();
+  updateKPIs();
+  document.getElementById('addSlotModal').classList.add('hidden');
+  showToast(`${uniqueNewSlots.length} slot eklendi${skipped ? `, ${skipped} atlandı` : ''}`);
+}
+
+// ─── RENDER OVERVIEW ─────────────────────────────────────────────
+
+function renderOverview() {
+  const leads     = state.leads.filter(l => l.source_platform !== 'booking_page');
+  const total     = leads.length;
+  const newLeads  = leads.filter(l => l.lead_status === 'new').length;
+  const converted = leads.filter(l => l.lead_status === 'appointment_created').length;
+  const pending   = leads.filter(l => ['contacted','engaged','offered_slots'].includes(l.lead_status)).length;
+  const upcoming  = state.appointments.filter(a => !a.status.startsWith('cancelled') && new Date(a.starts_at) >= new Date()).length;
+  const today     = new Date().toDateString();
+  const todayLeads = leads.filter(l => new Date(l.created_at).toDateString() === today).length;
+  const convRate  = total > 0 ? Math.round((converted / total) * 100) : 0;
+
+  const platformCounts = {};
+  leads.forEach(l => { platformCounts[l.source_platform] = (platformCounts[l.source_platform] || 0) + 1; });
+  const platformColors = { whatsapp:'#25D366', instagram:'#E1306C', telegram:'#229ED9', form:'#a78bfa', web_chatbot:'#00d4ff' };
+
+  const recentEvents = [...state.event_logs]
+    .sort((a,b) => new Date(b.created_at) - new Date(a.created_at))
+    .slice(0, 6);
+
+  document.getElementById('overview-content').innerHTML = `
+    <div class="grid grid-cols-3 gap-4 mb-6">
+      ${[
+        { label:'Toplam Lead',        val: total,     color:'#e8e8f0' },
+        { label:'Bugün Gelen Lead',   val: todayLeads,color:'#00d4ff' },
+        { label:'Randevuya Dönüşen',  val: converted, color:'#22c55e' },
+        { label:'Bekleyen Lead',      val: pending,   color:'#fbbf24' },
+        { label:'Yaklaşan Randevu',   val: upcoming,  color:'#7c5cfc' },
+        { label:'Dönüşüm Oranı',      val: convRate+'%', color:'#fb923c' },
+      ].map(k => `
+        <div class="kpi-card">
+          <p class="text-xs uppercase tracking-widest mb-2" style="color:#6b6b8a;">${k.label}</p>
+          <p class="font-display font-bold text-3xl" style="color:${k.color};">${k.val}</p>
+        </div>`).join('')}
+    </div>
+
+    <div class="grid gap-6" style="grid-template-columns:1fr 1fr;">
+      <div class="section-card">
+        <p class="text-xs uppercase tracking-widest mb-4" style="color:#6b6b8a;letter-spacing:0.06em;">Kanal Dağılımı</p>
+        ${Object.entries(platformCounts).map(([plat, cnt]) => {
+          const pct = Math.round((cnt / total) * 100);
+          const color = platformColors[plat] || '#6b6b8a';
+          return `
+            <div class="mb-3.5">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-semibold" style="color:#e8e8f0;">${platformLabel[plat] || plat}</span>
+                <span class="text-xs" style="color:#6b6b8a;">${cnt} lead · ${pct}%</span>
+              </div>
+              <div class="rounded-full overflow-hidden" style="background:#1a1a2e;height:5px;">
+                <div style="width:${pct}%;height:100%;background:${color};border-radius:9999px;transition:width 0.5s cubic-bezier(0.22,1,0.36,1);box-shadow:0 0 6px ${color}66;"></div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+
+      <div class="section-card">
+        <p class="text-xs uppercase tracking-widest mb-4" style="color:#6b6b8a;letter-spacing:0.06em;">Son Aktiviteler</p>
+        ${recentEvents.length ? recentEvents.map(e => {
+          const cfg = TL_CFG[e.event_type] || { label: e.event_type, color: '#6b6b8a' };
+          return `
+            <div class="flex items-start gap-3 mb-3.5">
+              <div class="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0 activity-dot" style="background:${cfg.color};box-shadow:0 0 5px ${cfg.color}88;"></div>
+              <div>
+                <p class="text-xs font-medium" style="color:#e8e8f0;">${cfg.label}</p>
+                <p class="text-xs mt-0.5" style="color:#6b6b8a;">${timeAgo(e.created_at)}</p>
+              </div>
+            </div>`;
+        }).join('') : '<p class="text-xs" style="color:#6b6b8a;">Henüz aktivite yok.</p>'}
+      </div>
+    </div>
+  `;
+}
+
+// ─── RENDER CUSTOMERS ────────────────────────────────────────────
+
+function saveLifecycleSettings() {
+  const r = parseInt(document.getElementById('s-reminder').value) || 30;
+  const w = parseInt(document.getElementById('s-winback').value)  || 50;
+  const c = parseInt(document.getElementById('s-campaign').value) || 75;
+  db.from('lifecycle_settings')
+    .upsert({ business_id: BUSINESS_ID, reminder_day: r, winback_day: w, campaign_day: c, updated_at: new Date().toISOString() })
+    .then(({ error }) => {
+      if (error) { alert('Hata: ' + error.message); return; }
+      state.settings = { reminder_day: r, winback_day: w, campaign_day: c };
+      refreshDashboard();
+      showToast('Lifecycle ayarları kaydedildi');
+    });
+}
+
+function renderCustomers() {
+  const el = document.getElementById('customers-content');
+  const customers = state.customers || [];
+  const { reminder_day: RD = 30, winback_day: WD = 50, campaign_day: CD = 75 } = state.settings || {};
+
+  const settingsPanel = `
+    <div class="rounded-xl px-5 py-4 mb-5 flex flex-wrap items-center gap-4" style="background:#12121a;border:1px solid #1e1e2e;">
+      <span class="text-xs uppercase tracking-widest" style="color:#6b6b8a;">Lifecycle Ayarları</span>
+      <label class="flex items-center gap-2 text-xs" style="color:#b0b0c8;">
+        Hatırlatma: <input type="number" id="s-reminder" value="${RD}" min="1" max="365"
+          class="w-14 rounded px-2 py-1 text-center text-xs" style="background:#0a0a0f;border:1px solid #2a2a3e;color:#e8e8f0;"> gün
+      </label>
+      <label class="flex items-center gap-2 text-xs" style="color:#b0b0c8;">
+        Geri Kazanım: <input type="number" id="s-winback" value="${WD}" min="1" max="365"
+          class="w-14 rounded px-2 py-1 text-center text-xs" style="background:#0a0a0f;border:1px solid #2a2a3e;color:#e8e8f0;"> gün
+      </label>
+      <label class="flex items-center gap-2 text-xs" style="color:#b0b0c8;">
+        Kampanya: <input type="number" id="s-campaign" value="${CD}" min="1" max="365"
+          class="w-14 rounded px-2 py-1 text-center text-xs" style="background:#0a0a0f;border:1px solid #2a2a3e;color:#e8e8f0;"> gün
+      </label>
+      <button onclick="saveLifecycleSettings()"
+        class="px-3 py-1.5 rounded-lg text-xs font-semibold" style="background:#00d4ff18;color:#00d4ff;border:1px solid #00d4ff30;">
+        Kaydet
+      </button>
+    </div>`;
+
+  if (!customers.length) {
+    el.innerHTML = settingsPanel + `<p class="text-sm text-center py-12" style="color:#6b6b8a;">Henüz tamamlanmış randevu yok.</p>`;
+    return;
+  }
+  el.innerHTML = settingsPanel + customers.map(c => {
+    const custName2 = c.name || c.full_name;
+    const custLead  = custName2 ? state.leads.find(l => l.name === custName2) : null;
+    const custActiveAppts = custLead
+      ? state.appointments.filter(a => a.lead_id === custLead.id &&
+          !['cancelled','cancelled_by_customer','cancelled_by_business'].includes(a.status))
+      : [];
+    const computedCount = custActiveAppts.length > 0 ? custActiveAppts.length : (c.appointment_count || 1);
+    const latestAppt = custActiveAppts.slice().sort((a,b) => new Date(b.created_at) - new Date(a.created_at))[0];
+    const effectiveDate = (latestAppt && new Date(latestAppt.created_at) > new Date(c.last_appointment_at || 0))
+      ? latestAppt.created_at : c.last_appointment_at;
+    const days = Math.floor((Date.now() - new Date(effectiveDate)) / 86400000);
+
+    const apptCount = computedCount;
+    const apptBadge = `${apptCount}. Randevu`;
+
+    let riskLabel, riskColor;
+    if (c.rebooked)        { riskLabel = 'Yeniden Randevu Aldı'; riskColor = '#22c55e'; }
+    else if (days < RD)    { riskLabel = 'Aktif Takip';          riskColor = '#00d4ff'; }
+    else if (days < WD)    { riskLabel = 'Hatırlatma Dönemi';    riskColor = '#fbbf24'; }
+    else if (days < CD)    { riskLabel = 'Geri Kazanım Dönemi';  riskColor = '#fb923c'; }
+    else                   { riskLabel = 'Yüksek Risk';           riskColor = '#f87171'; }
+
+    const cardBorder = c.rebooked ? 'rgba(34,197,94,0.28)' : `${riskColor}28`;
+    const initials   = c.full_name.split(' ').map(w => w[0]).slice(0,2).join('').toUpperCase();
+    const contact    = c.phone || c.instagram_handle || `@${c.full_name.split(' ')[0].toLowerCase()}`;
+
+    // Ödeme eşleme: müşteri adı → lead → appointments → revenue_records
+    const custApptIds = custLead
+      ? state.appointments.filter(a => a.lead_id === custLead.id).map(a => a.id)
+      : [];
+    const custRevenue  = (state.revenue || []).filter(r => custApptIds.includes(r.appointment_id));
+    const totalPaid    = custRevenue.reduce((s, r) => s + (r.amount || 0), 0);
+    const hasPayments  = custRevenue.length > 0;
+
+    const d30 = c.lifecycle_events.day30;
+    const d50 = c.lifecycle_events.day50;
+    const d75 = c.lifecycle_events.day75;
+
+    const steps = [
+      { label: 'Randevu',     sub: fmtDate(c.last_appointment_at),                                                  color: '#00d4ff', done: true,      sent: true },
+      { label: `${RD} Gün`,  sub: d30.status==='sent' ? 'Hatırlatma gönderildi'  : days>=RD ? 'Atlandı' : `${RD-days} gün kaldı`, color: '#fbbf24', done: days>=RD, sent: d30.status==='sent' },
+      { label: `${WD} Gün`,  sub: d50.status==='sent' ? 'Geri kazanım gönderildi': days>=WD ? 'Atlandı' : `${WD-days} gün kaldı`, color: '#fb923c', done: days>=WD, sent: d50.status==='sent' },
+      { label: `${CD} Gün`,  sub: d75.status==='sent' ? 'Kampanya gönderildi'    : days>=CD ? 'Atlandı' : `${CD-days} gün kaldı`, color: '#f87171', done: days>=CD, sent: d75.status==='sent' },
+    ];
+    const segColors = [days>=RD?'#fbbf24':'#1e1e2e', days>=WD?'#fb923c':'#1e1e2e', days>=CD?'#f87171':'#1e1e2e'];
+
+    const trackHtml = `
+      <div class="flex items-start mt-5 mb-1">
+        ${steps.map((s, i) => `
+          <div class="flex flex-col items-center" style="${i===0||i===3 ? 'flex:0 0 72px;' : 'flex:1;'}min-width:0;">
+            <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                 style="background:${s.sent ? s.color+'22' : s.done ? 'rgba(107,107,138,0.12)' : '#0a0a0f'};
+                        border:2px solid ${s.done ? s.color : '#1e1e2e'};
+                        color:${s.sent ? s.color : s.done ? '#6b6b8a' : '#3a3a5a'};">
+              ${s.sent ? '✓' : s.done ? '·' : ''}
+            </div>
+            <p class="text-xs font-semibold mt-1.5 text-center leading-tight" style="color:${s.done ? '#e8e8f0' : '#6b6b8a'};">${s.label}</p>
+            <p class="mt-0.5 text-center leading-tight" style="color:${s.sent ? s.color : '#4a4a6a'};font-size:0.62rem;max-width:72px;word-break:keep-all;">${s.sub}</p>
+          </div>
+          ${i < 3 ? `<div style="flex:1;height:2px;margin-top:13px;background:${segColors[i]};min-width:8px;"></div>` : ''}
+        `).join('')}
+      </div>`;
+
+    return `
+      <div class="rounded-2xl p-5 mb-4 transition-all" style="background:#12121a;border:1px solid ${cardBorder};">
+        <div class="flex items-start justify-between flex-wrap gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold flex-shrink-0"
+                 style="background:${riskColor}18;border:1.5px solid ${riskColor}44;color:${riskColor};">${initials}</div>
+            <div>
+              <p class="font-semibold text-sm" style="color:#e8e8f0;">${c.full_name}</p>
+              <p class="text-xs mt-0.5" style="color:#6b6b8a;">${contact}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="badge p-${c.source_platform}">${platformLabel[c.source_platform]||c.source_platform}</span>
+            <span class="badge s-engaged">${apptBadge}</span>
+            <span class="font-bold text-sm" style="color:${riskColor};">${days} gün</span>
+            <span class="badge" style="background:${riskColor}18;color:${riskColor};border:1px solid ${riskColor}30;">${riskLabel}</span>
+            <button onclick="openPaymentModal('${c.id}','${(c.last_service_name||'').replace(/'/g,"\\'").replace(/"/g,'&quot;')}','${c.full_name.replace(/'/g,"\\'").replace(/"/g,'&quot;')}')"
+                    class="px-2 py-1 rounded-lg text-xs font-medium"
+                    style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);color:#22c55e;"
+                    onmouseover="this.style.background='rgba(34,197,94,0.18)'"
+                    onmouseout="this.style.background='rgba(34,197,94,0.08)'">
+              ${hasPayments ? 'Yeni Ödeme Ekle' : 'Ödeme Kaydet'}
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 mt-3 text-xs flex-wrap" style="color:#6b6b8a;">
+          <span>Son randevu: <span style="color:#b0b0c8;">${fmtDate(c.last_appointment_at)}</span></span>
+          <span>·</span>
+          <span>Hizmet: <span style="color:#b0b0c8;">${c.last_service_name}</span></span>
+          ${hasPayments ? `<span>·</span><span>Ödeme: <span style="color:#22c55e;font-weight:600;">${totalPaid.toLocaleString('tr-TR')} TL</span> <span style="color:#4a4a6a;">(${custRevenue.length} kayıt)</span></span>` : ''}
+          ${c.rebooked ? `<span>·</span><span style="color:#22c55e;font-weight:600;">✓ Yeniden randevu aldı${c.rebooked_at ? ' — '+fmtDate(c.rebooked_at) : ''}</span>` : ''}
+        </div>
+        ${trackHtml}
+      </div>`;
+  }).join('');
+}
+
+// ─── RENDER SETTINGS ─────────────────────────────────────────────
+
+function renderSettings() {
+  const s = state.settings || {};
+  const schedule = s.work_schedule || {};
+  const days = [
+    { v: 1, l: 'Pazartesi' }, { v: 2, l: 'Salı' }, { v: 3, l: 'Çarşamba' },
+    { v: 4, l: 'Perşembe' }, { v: 5, l: 'Cuma' }, { v: 6, l: 'Cumartesi' }, { v: 7, l: 'Pazar' },
+  ];
+  const DEFAULT_DAY = { open: true, start: '09:00', end: '18:00' };
+  const inputSt  = 'background:#0a0a0f;border:1px solid #1e1e2e;color:#e8e8f0;';
+  const labelSt  = 'display:block;font-size:0.75rem;margin-bottom:6px;color:#6b6b8a;';
+  const cardSt   = 'background:#12121a;border:1px solid #1e1e2e;border-radius:16px;padding:24px;margin-bottom:16px;';
+  const saveBtnSt= 'margin-top:20px;padding:8px 20px;border-radius:10px;font-size:0.8rem;font-weight:600;background:rgba(124,92,252,0.15);color:#a78bfa;border:1px solid rgba(124,92,252,0.3);cursor:pointer;';
+  const timeSt   = 'background:#0a0a0f;border:1px solid #2a2a3e;color:#e8e8f0;border-radius:8px;padding:5px 10px;font-size:0.8rem;outline:none;';
+
+  document.getElementById('settings-content').innerHTML = `
+    <!-- İşletme Bilgileri -->
+    <div style="${cardSt}">
+      <h3 class="font-semibold mb-4" style="color:#e8e8f0;">İşletme Bilgileri</h3>
+      <div class="grid gap-4" style="grid-template-columns:1fr 1fr;">
+        <div>
+          <label style="${labelSt}">İşletme Adı</label>
+          <input id="set-bname" type="text" value="${s.business_name||''}" placeholder="örn: Güzellik Stüdyosu"
+            class="w-full rounded-xl px-3 py-2 text-sm outline-none" style="${inputSt}" />
+        </div>
+        <div>
+          <label style="${labelSt}">Konum</label>
+          <input id="set-loc" type="text" value="${s.location||''}" placeholder="örn: Kadıköy, İstanbul"
+            class="w-full rounded-xl px-3 py-2 text-sm outline-none" style="${inputSt}" />
+        </div>
+        <div>
+          <label style="${labelSt}">Instagram</label>
+          <input id="set-ig" type="text" value="${s.instagram_handle||''}" placeholder="@kullanici_adi"
+            class="w-full rounded-xl px-3 py-2 text-sm outline-none" style="${inputSt}" />
+        </div>
+        <div>
+          <label style="${labelSt}">WhatsApp Numarası</label>
+          <input id="set-wa" type="text" value="${s.whatsapp_number||''}" placeholder="905xxxxxxxxx"
+            class="w-full rounded-xl px-3 py-2 text-sm outline-none" style="${inputSt}" />
+        </div>
+      </div>
+      <button onclick="saveSettings('business')" style="${saveBtnSt}">Kaydet</button>
+    </div>
+
+    <!-- Çalışma Saatleri -->
+    <div style="${cardSt}">
+      <h3 class="font-semibold mb-1" style="color:#e8e8f0;">Çalışma Saatleri</h3>
+      <p class="text-xs mb-4" style="color:#6b6b8a;">Her gün için ayrı saat girebilirsiniz. Kapalı günlerde slot oluşturulmaz.</p>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${days.map(d => {
+          const ds = schedule[d.v] || schedule[String(d.v)] || DEFAULT_DAY;
+          const isOpen = ds.open !== false;
+          return `
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:12px;background:#0a0a0f;border:1px solid #1e1e2e;">
+            <div style="width:90px;font-size:0.8rem;color:#b0b0c8;">${d.l}</div>
+            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;min-width:56px;">
+              <input type="checkbox" class="set-day-open" data-day="${d.v}" ${isOpen?'checked':''}
+                onchange="toggleDaySchedule(${d.v},this.checked)" />
+              <span style="font-size:0.75rem;color:#6b6b8a;">Açık</span>
+            </label>
+            <div id="day-times-${d.v}" style="display:flex;align-items:center;gap:8px;transition:opacity .2s;${!isOpen?'opacity:0.3;pointer-events:none;':''}">
+              <input type="time" id="set-day-start-${d.v}" value="${ds.start||'09:00'}" style="${timeSt}" />
+              <span style="color:#6b6b8a;font-size:0.85rem;">–</span>
+              <input type="time" id="set-day-end-${d.v}" value="${ds.end||'18:00'}" style="${timeSt}" />
+            </div>
+          </div>`;
+        }).join('')}
+      </div>
+      <button onclick="saveSettings('hours')" style="${saveBtnSt}">Kaydet</button>
+    </div>
+
+    <!-- Müşteri Takip Ayarları -->
+    <div style="${cardSt}">
+      <h3 class="font-semibold mb-1" style="color:#e8e8f0;">Müşteri Takip Ayarları</h3>
+      <p class="text-xs mb-4" style="color:#6b6b8a;">Son randevudan kaç gün sonra hangi mesajın gönderileceğini belirler.</p>
+      <div class="flex flex-wrap gap-5">
+        <label class="flex items-center gap-2 text-sm" style="color:#b0b0c8;">
+          Hatırlatma:
+          <input type="number" id="set-reminder" value="${s.reminder_day||30}" min="1" max="365"
+            class="w-16 rounded-lg px-2 py-1 text-center text-sm outline-none" style="${inputSt}" />
+          gün
+        </label>
+        <label class="flex items-center gap-2 text-sm" style="color:#b0b0c8;">
+          Geri Kazanım:
+          <input type="number" id="set-winback" value="${s.winback_day||50}" min="1" max="365"
+            class="w-16 rounded-lg px-2 py-1 text-center text-sm outline-none" style="${inputSt}" />
+          gün
+        </label>
+        <label class="flex items-center gap-2 text-sm" style="color:#b0b0c8;">
+          Kampanya:
+          <input type="number" id="set-campaign" value="${s.campaign_day||75}" min="1" max="365"
+            class="w-16 rounded-lg px-2 py-1 text-center text-sm outline-none" style="${inputSt}" />
+          gün
+        </label>
+      </div>
+      <button onclick="saveSettings('lifecycle')" style="${saveBtnSt}">Kaydet</button>
+    </div>
+  `;
+}
+
+function toggleDaySchedule(dayNum, isOpen) {
+  const el = document.getElementById('day-times-' + dayNum);
+  if (!el) return;
+  el.style.opacity = isOpen ? '1' : '0.3';
+  el.style.pointerEvents = isOpen ? 'auto' : 'none';
+}
+
+async function saveSettings(section) {
+  const payload = { business_id: BUSINESS_ID, updated_at: new Date().toISOString() };
+
+  if (section === 'business') {
+    payload.business_name    = document.getElementById('set-bname').value.trim();
+    payload.instagram_handle = document.getElementById('set-ig').value.trim();
+    payload.location         = document.getElementById('set-loc').value.trim();
+    payload.whatsapp_number  = document.getElementById('set-wa').value.trim();
+  }
+  if (section === 'hours') {
+    const schedule = {};
+    [1,2,3,4,5,6,7].forEach(d => {
+      const open  = document.querySelector(`.set-day-open[data-day="${d}"]`)?.checked ?? true;
+      const start = document.getElementById(`set-day-start-${d}`)?.value || '09:00';
+      const end   = document.getElementById(`set-day-end-${d}`)?.value || '18:00';
+      schedule[d] = { open, start, end };
+    });
+    payload.work_schedule = schedule;
+  }
+  if (section === 'lifecycle') {
+    payload.reminder_day = parseInt(document.getElementById('set-reminder').value) || 30;
+    payload.winback_day  = parseInt(document.getElementById('set-winback').value)  || 50;
+    payload.campaign_day = parseInt(document.getElementById('set-campaign').value) || 75;
+  }
+
+  const { error } = await db.from('lifecycle_settings').upsert(payload, { onConflict: 'business_id' });
+  if (error) { alert('Hata: ' + error.message); return; }
+  Object.assign(state.settings, payload);
+  showToast('Ayarlar kaydedildi');
+}
+
+// ─── RENDER SERVICES ─────────────────────────────────────────────
+
+function formatDuration(min) {
+  if (!min) return 'Süre belirtilmedi';
+  const h = Math.floor(min / 60), m = min % 60;
+  if (h && m) return `${h} saat ${m} dakika`;
+  if (h) return `${h} saat`;
+  return `${m} dakika`;
+}
+
+function renderServices() {
+  const svcs = state.services || [];
+  const el = document.getElementById('services-content');
+  if (!el) return;
+  el.innerHTML = `
+    <div class="flex items-center justify-between mb-6">
+      <p style="color:#6b6b8a;font-size:0.875rem;">Booking formunda gösterilecek hizmetler ve süreleri</p>
+      <button onclick="openAddServiceModal()" class="btn-primary px-4 py-2 text-sm rounded-lg">+ Hizmet Ekle</button>
+    </div>
+    ${svcs.length === 0
+      ? `<div style="color:#6b6b8a;text-align:center;padding:60px 0;">Henüz hizmet eklenmedi. Yukarıdaki butona tıklayarak başlayın.</div>`
+      : `<div class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr));">
+          ${svcs.map(s => `
+            <div class="card p-4 flex items-center gap-3">
+              <span style="font-size:1.75rem;">${s.icon || '🔧'}</span>
+              <div class="flex-1">
+                <div class="font-semibold" style="color:#e8e8f0;">${s.name}</div>
+                <div class="text-sm mt-0.5" style="color:#6b6b8a;">${formatDuration(s.duration_minutes)}</div>
+                ${s.price ? `<div class="text-sm mt-0.5" style="color:#a78bfa;font-weight:600;">${s.price.toLocaleString('tr-TR')} ₺</div>` : '<div class="text-sm mt-0.5" style="color:#4a4a6a;">Fiyat girilmedi</div>'}
+              </div>
+              <div class="flex flex-col gap-1.5">
+                <button onclick="updateServicePrice('${s.id}', ${s.price||0})" style="color:#a78bfa;padding:4px 8px;border-radius:6px;font-size:0.75rem;background:rgba(167,139,250,0.1);">Fiyat</button>
+                <button onclick="deleteService('${s.id}')" style="color:#f87171;padding:4px 8px;border-radius:6px;font-size:0.75rem;background:rgba(248,113,113,0.1);">Sil</button>
+              </div>
+            </div>`).join('')}
+        </div>`
+    }
+  `;
+}
+
+function guessServiceIcon(name) {
+  const n = name.toLowerCase();
+  if (/makyaj|makeup|fondöten|ruj|allık/.test(n))      return '💄';
+  if (/kaş|brow|microblading/.test(n))                  return '🌿';
+  if (/kirpik|lash|lifting/.test(n))                    return '👁️';
+  if (/yüz|cilt|peeling|serum|hydra|facial/.test(n))    return '✨';
+  if (/saç|hair|ombre|boya|röfle|keratin/.test(n))      return '💇';
+  if (/tırnak|nail|protez|manikür|pedikür/.test(n))     return '💅';
+  if (/masaj|massage|aromaterapi/.test(n))              return '💆';
+  if (/lazer|laser|epilasyon|wax|ağda/.test(n))         return '⚡';
+  if (/botoks|dolgu|filler|prp/.test(n))                return '💉';
+  if (/diş|dental|beyazlatma/.test(n))                  return '🦷';
+  if (/spor|pilates|yoga|fitness/.test(n))              return '🏃';
+  if (/sakal|tıraş|berber|barber/.test(n))              return '✂️';
+  return '🔧';
+}
+
+async function updateServicePrice(id, currentPrice) {
+  const priceStr = prompt('Yeni fiyat (TL, sadece rakam):', currentPrice || '');
+  if (priceStr === null) return;
+  const price = parseInt(priceStr);
+  if (isNaN(price) || price < 0) { alert('Geçersiz fiyat.'); return; }
+  const { error } = await db.from('services').update({ price }).eq('id', id);
+  if (error) { alert('Hata: ' + error.message); return; }
+  const svc = state.services.find(s => s.id === id);
+  if (svc) svc.price = price;
+  renderServices();
+  showToast('Fiyat güncellendi');
+}
+
+async function openAddServiceModal() {
+  const name = prompt('Hizmet adı:');
+  if (!name) return;
+  const durationStr = prompt('Süre (dakika, örn: 30, 60, 120):');
+  const duration_minutes = parseInt(durationStr);
+  if (!durationStr || isNaN(duration_minutes) || duration_minutes <= 0) { alert('Geçersiz süre.'); return; }
+  const priceStr = prompt('Fiyat (TL, sadece rakam):');
+  const price = parseInt(priceStr) || 0;
+  const icon = guessServiceIcon(name);
+  const { data, error } = await db.from('services').insert({
+    business_id: BUSINESS_ID,
+    name: name.trim(),
+    icon: icon.trim(),
+    duration_minutes,
+    price,
+  }).select().single();
+  if (error) { alert('Hata: ' + error.message); return; }
+  state.services.push(data);
+  renderServices();
+  showToast('Hizmet eklendi');
+}
+
+async function deleteService(id) {
+  if (!confirm('Bu hizmeti silmek istediğinizden emin misiniz?')) return;
+  const { error } = await db.from('services').delete().eq('id', id);
+  if (error) { alert('Hata: ' + error.message); return; }
+  state.services = state.services.filter(s => s.id !== id);
+  renderServices();
+  showToast('Hizmet silindi');
+}
+
+// ─── RENDER REPORTS ──────────────────────────────────────────────
+
+function renderReports() {
+  const leads     = state.leads.filter(l => l.source_platform !== 'booking_page');
+  const total     = leads.length;
+  const converted = leads.filter(l => l.lead_status === 'appointment_created').length;
+  const cancelled = state.appointments.filter(a => a.status?.startsWith('cancelled')).length;
+  const convRate  = total > 0 ? (converted / total * 100).toFixed(1) : '0.0';
+  const cancelRate= state.appointments.length > 0 ? (cancelled / state.appointments.length * 100).toFixed(1) : '0.0';
+
+  const totalRevenue  = (state.revenue || []).reduce((s, r) => s + parseFloat(r.amount || 0), 0);
+  const rebookedCount = (state.customers || []).filter(c => c.rebooked).length;
+  const lcEvents      = state.customers ? state.customers.flatMap(c => Object.values(c.lifecycle_events || {})) : [];
+  const lcSentCount   = lcEvents.filter(e => e.status === 'sent').length;
+
+  const platformCounts = {};
+  leads.forEach(l => { platformCounts[l.source_platform] = (platformCounts[l.source_platform] || 0) + 1; });
+  const bestPlatform = Object.entries(platformCounts).sort((a,b) => b[1]-a[1])[0];
+
+  const platformConversion = {};
+  Object.keys(platformCounts).forEach(plat => {
+    const platLeads = leads.filter(l => l.source_platform === plat);
+    const platConverted = platLeads.filter(l => l.lead_status === 'appointment_created').length;
+    platformConversion[plat] = { total: platLeads.length, converted: platConverted, rate: platLeads.length > 0 ? (platConverted / platLeads.length * 100).toFixed(0) : '0' };
+  });
+
+  const serviceCounts = {};
+  leads.forEach(l => { serviceCounts[l.service_interest] = (serviceCounts[l.service_interest] || 0) + 1; });
+
+  document.getElementById('reports-content').innerHTML = `
+    <div class="grid grid-cols-2 gap-4 mb-6">
+      ${[
+        { label:'Toplam Lead',           val: total,                                           sub: 'Tüm zamanlar',            color:'#e8e8f0' },
+        { label:'Randevu Dönüşümü',      val: convRate+'%',                                    sub: `${converted} randevu`,    color:'#22c55e' },
+        { label:'İptal Oranı',           val: cancelRate+'%',                                  sub: `${cancelled} iptal`,      color:'#f87171' },
+        { label:'En İyi Kanal',          val: bestPlatform ? (platformLabel[bestPlatform[0]]||bestPlatform[0]) : '—', sub: bestPlatform ? bestPlatform[1]+' lead' : '', color:'#00d4ff' },
+        { label:'Toplam Ciro',           val: totalRevenue.toLocaleString('tr-TR')+' TL',      sub: (state.revenue||[]).length+' ödeme kaydı', color:'#a78bfa' },
+        { label:'Geri Kazanılan Müşteri',val: rebookedCount,                                   sub: 'Tekrar randevu aldı',     color:'#22c55e' },
+        { label:'Lifecycle Mesajı',      val: lcSentCount,                                     sub: 'Gönderildi (30/50/75 gün)',color:'#fbbf24' },
+      ].map(k => `
+        <div class="kpi-card">
+          <p class="text-xs uppercase tracking-widest mb-1" style="color:#6b6b8a;">${k.label}</p>
+          <p class="font-display font-bold text-3xl mb-1" style="color:${k.color};">${k.val}</p>
+          <p class="text-xs" style="color:#6b6b8a;">${k.sub}</p>
+        </div>`).join('')}
+    </div>
+
+    <div class="rounded-2xl p-5 mb-4" style="background:#12121a;border:1px solid #1e1e2e;">
+      <p class="text-xs uppercase tracking-widest mb-4" style="color:#6b6b8a;">Kanal Bazlı Lead Dağılımı</p>
+      <div class="grid gap-3" style="grid-template-columns:repeat(auto-fill,minmax(160px,1fr));">
+        ${Object.entries(platformCounts).map(([plat, cnt]) => `
+          <div class="rounded-xl p-4 text-center" style="background:#0a0a0f;border:1px solid #1e1e2e;">
+            <span class="badge p-${plat} mb-2">${platformLabel[plat]||plat}</span>
+            <p class="font-display font-bold text-2xl mt-2" style="color:#e8e8f0;">${cnt}</p>
+            <p class="text-xs mt-0.5" style="color:#6b6b8a;">lead</p>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-5 mb-4" style="background:#12121a;border:1px solid #1e1e2e;">
+      <p class="text-xs uppercase tracking-widest mb-4" style="color:#6b6b8a;">Kanal Bazlı Randevu Dönüşümü</p>
+      <div class="space-y-3">
+        ${Object.entries(platformConversion).sort((a,b) => b[1].converted - a[1].converted).map(([plat, data]) => `
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <span class="text-sm" style="color:#e8e8f0;">${platformLabel[plat]||plat}</span>
+              <span class="text-xs" style="color:#6b6b8a;">${data.converted}/${data.total} lead · %${data.rate}</span>
+            </div>
+            <div class="rounded-full overflow-hidden" style="background:#1e1e2e;height:6px;">
+              <div style="width:${data.rate}%;height:100%;background:linear-gradient(90deg,#22c55e,#00d4ff);border-radius:9999px;"></div>
+            </div>
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="rounded-2xl p-5" style="background:#12121a;border:1px solid #1e1e2e;">
+      <p class="text-xs uppercase tracking-widest mb-4" style="color:#6b6b8a;">En Çok Talep Edilen Hizmetler</p>
+      <div class="space-y-3">
+        ${Object.entries(serviceCounts).sort((a,b) => b[1]-a[1]).map(([svc, cnt]) => {
+          const pct = Math.round(cnt / total * 100);
+          return `
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm" style="color:#e8e8f0;">${svc}</span>
+                <span class="text-xs" style="color:#6b6b8a;">${cnt} talep</span>
+              </div>
+              <div class="rounded-full overflow-hidden" style="background:#1e1e2e;height:6px;">
+                <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#7c5cfc,#00d4ff);border-radius:9999px;"></div>
+              </div>
+            </div>`;
+        }).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ─── PAGE NAV ────────────────────────────────────────────────────
+
+const ALL_PAGES = ['overview','leads','slots','appointments','customers','reports','services','waitlist','settings'];
+const PAGE_TITLES = { overview:'Genel Bakış', leads:'Potansiyel Müşteriler', slots:'Müsait Slotlar', appointments:'Randevular', customers:'Müşteriler', reports:'Raporlar', services:'Hizmetlerimiz', waitlist:'Bekleme Listesi', settings:'Ayarlar' };
+
+function showPage(page) {
+  ALL_PAGES.forEach(p => {
+    const el = document.getElementById(`page-${p}`);
+    const showing = p === page;
+    el.classList.toggle('hidden', !showing);
+    if (showing) {
+      el.classList.remove('page-fade');
+      void el.offsetWidth; // reflow to restart animation
+      el.classList.add('page-fade');
+    }
+    const navEl = document.getElementById(`nav-${p}`);
+    if (navEl) navEl.classList.toggle('active', showing);
+  });
+  document.getElementById('pageTitle').textContent = PAGE_TITLES[page] || page;
+  if (page === 'overview')   renderOverview();
+  if (page === 'customers')  renderCustomers();
+  if (page === 'reports')    renderReports();
+  if (page === 'services')   renderServices();
+  if (page === 'settings')   renderSettings();
+  if (page === 'waitlist')   renderWaitlist();
+}
+
+// ─── WAITLIST ────────────────────────────────────────────────────
+
+async function renderWaitlist() {
+  const container = document.getElementById('waitlist-content');
+  container.innerHTML = '<p class="text-muted text-sm p-4">Yükleniyor...</p>';
+
+  const SUPA = window.SUPABASE_URL;
+  const KEY  = window.SUPABASE_ANON_KEY;
+
+  const { data, error } = await db
+    .from('waitlist')
+    .select('id,service_name,status,channel,preferred_date,notified_at,expires_at,created_at,lead_id')
+    .order('created_at', { ascending: false });
+
+  if (error || !data) {
+    container.innerHTML = '<p class="text-red-400 text-sm p-4">Bekleme listesi yüklenemedi: ' + (error?.message || 'Bilinmeyen hata') + '</p>';
+    return;
+  }
+
+  const STATUS_COLORS = {
+    waiting:  { label: 'Bekliyor',    color: '#a78bfa', bg: 'rgba(124,92,252,0.12)' },
+    notified: { label: 'Bildirildi',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
+    booked:   { label: 'Randevu Aldı',color: '#22c55e', bg: 'rgba(34,197,94,0.12)'  },
+    expired:  { label: 'Süresi Doldu',color: '#6b6b8a', bg: 'rgba(107,107,138,0.12)'},
+    cancelled:{ label: 'İptal',       color: '#ef4444', bg: 'rgba(239,68,68,0.10)'  },
+  };
+
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const toExpire = data.filter(d =>
+    d.status === 'waiting' && d.preferred_date && new Date(d.preferred_date + 'T00:00:00') < today
+  );
+  if (toExpire.length > 0) {
+    db.from('waitlist').update({ status: 'expired' }).in('id', toExpire.map(d => d.id));
+    toExpire.forEach(d => { d.status = 'expired'; });
+  }
+
+  const waiting  = data.filter(d => d.status === 'waiting');
+  const others   = data.filter(d => d.status !== 'waiting');
+
+  const renderCard = (w) => {
+    const st = STATUS_COLORS[w.status] || { label: w.status, color: '#6b6b8a', bg: 'rgba(107,107,138,0.12)' };
+    const date = new Date(w.created_at).toLocaleDateString('tr-TR');
+    const ch = w.channel === 'instagram' ? '📸 Instagram' : '🌐 Web';
+    const prefDate = w.preferred_date
+      ? new Date(w.preferred_date + 'T00:00:00').toLocaleDateString('tr-TR', { day:'numeric', month:'long' })
+      : null;
+    return `<div class="appt-card flex items-center justify-between gap-3">
+      <div class="flex-1 min-w-0">
+        <div class="font-semibold text-light text-sm truncate">${w.service_name}</div>
+        <div class="text-xs mt-0.5" style="color:#6b6b8a;">${ch}${prefDate ? ' · ' + prefDate + ' için' : ''}</div>
+      </div>
+      <div class="text-right flex-shrink-0">
+        <span class="badge" style="color:${st.color};background:${st.bg};">${st.label}</span>
+        <div class="text-xs mt-1" style="color:#6b6b8a;">${date}</div>
+      </div>
+    </div>`;
+  };
+
+  container.innerHTML = `
+    <div class="section-card mb-4 p-5">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-semibold text-light">Aktif Bekleyenler</h3>
+        <span class="badge s-new">${waiting.length} kişi</span>
+      </div>
+      ${waiting.length === 0
+        ? '<p class="text-muted text-sm text-center py-6">Şu an bekleme listesinde kimse yok.</p>'
+        : '<div class="space-y-3">' + waiting.map(renderCard).join('') + '</div>'}
+    </div>
+    ${others.length > 0 ? `
+    <div class="section-card p-5">
+      <h3 class="font-semibold text-light mb-4">Geçmiş</h3>
+      <div class="space-y-3">${others.map(renderCard).join('')}</div>
+    </div>` : ''}
+  `;
+}
+
+// ─── TOAST ───────────────────────────────────────────────────────
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(t._t);
+  t._t = setTimeout(() => t.classList.add('hidden'), 3500);
+}
+
+// ─── REFRESH ─────────────────────────────────────────────────────
+
+function refreshDashboard() {
+  updateKPIs();
+  renderLeads();
+  renderSlots();
+  renderAppointments();
+  renderOverview();
+  renderCustomers();
+  renderReports();
+}
+
+async function manualRefresh() {
+  showToast('Yenileniyor...');
+  await initData();
+  refreshDashboard();
+  showToast('Veriler güncellendi');
+}
+
+// ─── THEME TOGGLE ────────────────────────────────────────────────
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+  const next = cur === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', next);
+  localStorage.setItem('revento-theme', next);
+  updateThemeBtn(next);
+}
+function updateThemeBtn(t) {
+  const btn = document.getElementById('theme-toggle');
+  if (!btn) return;
+  btn.innerHTML = t === 'light'
+    ? '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+    : '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+}
+
+// ─── INIT ────────────────────────────────────────────────────────
+(async () => {
+  updateThemeBtn(document.documentElement.getAttribute('data-theme') || 'dark');
+  showToast('Veriler yükleniyor...');
+  await initData();
+  refreshDashboard();
+  showPage('overview');
+  showToast('Supabase verileri yüklendi');
+  setInterval(async () => { await initData(); refreshDashboard(); }, 60000);
+})();
+</script>
+</body>
+</html>

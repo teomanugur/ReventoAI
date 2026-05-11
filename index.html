@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReventoAI — Potansiyel Müşteriyi Randevuya Çevir</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Syne:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://assets.calendly.com/assets/external/widget.css" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg:      '#0a0a0f',
+            surface: '#12121a',
+            border:  '#1e1e2e',
+            accent:  '#7c5cfc',
+            cyan:    '#00d4ff',
+            muted:   '#9090b0',
+            light:   '#e8e8f0',
+          },
+          fontFamily: {
+            sans:    ['Inter', 'sans-serif'],
+            display: ['Syne', 'sans-serif'],
+          },
+        },
+      },
+    }
+  </script>
+
+  <style>
+    * { -webkit-font-smoothing: antialiased; }
+    body { background: #0a0a0f; color: #e8e8f0; }
+
+    .glow-accent { box-shadow: 0 0 40px rgba(124,92,252,0.25); }
+    .glow-cyan   { box-shadow: 0 0 40px rgba(0,212,255,0.2); }
+
+    .gradient-text {
+      background: linear-gradient(135deg, #fff 0%, #a78bfa 50%, #00d4ff 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .gradient-border {
+      border: 1px solid transparent;
+      background-clip: padding-box;
+      position: relative;
+    }
+    .gradient-border::before {
+      content: '';
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      background: linear-gradient(135deg, rgba(124,92,252,0.5), rgba(0,212,255,0.2));
+      z-index: -1;
+    }
+
+    .card-hover {
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 32px rgba(124,92,252,0.2);
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50%       { transform: translateY(-8px); }
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50%       { opacity: 0.6; transform: scale(0.9); }
+    }
+    @keyframes flow-in {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes count-up {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .float-1 { animation: float 4s ease-in-out infinite; }
+    .float-2 { animation: float 4s ease-in-out infinite 0.8s; }
+    .float-3 { animation: float 4s ease-in-out infinite 1.6s; }
+    .float-4 { animation: float 4s ease-in-out infinite 2.2s; }
+    .float-5 { animation: float 4s ease-in-out infinite 2.8s; }
+
+    .flow-step { animation: flow-in 0.5s ease forwards; opacity: 0; }
+    .flow-step:nth-child(1) { animation-delay: 0.1s; }
+    .flow-step:nth-child(2) { animation-delay: 0.25s; }
+    .flow-step:nth-child(3) { animation-delay: 0.4s; }
+    .flow-step:nth-child(4) { animation-delay: 0.55s; }
+    .flow-step:nth-child(5) { animation-delay: 0.7s; }
+
+    .noise-bg {
+      background-image:
+        radial-gradient(ellipse 80% 60% at 50% -10%, rgba(124,92,252,0.18) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 40% at 80% 80%, rgba(0,212,255,0.08) 0%, transparent 60%);
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 2px;
+      background: #1e1e2e;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #7c5cfc;
+      cursor: pointer;
+      box-shadow: 0 0 12px rgba(124,92,252,0.6);
+    }
+    input[type=range]::-moz-range-thumb {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #7c5cfc;
+      cursor: pointer;
+      border: none;
+    }
+
+    .check-icon { color: #7c5cfc; }
+    .x-icon     { color: #ff4d6d; }
+
+    .nav-blur {
+      backdrop-filter: blur(16px);
+      background: rgba(10,10,15,0.8);
+      border-bottom: 1px solid rgba(30,30,46,0.8);
+    }
+
+    .sector-btn {
+      padding: 0.5rem 1.25rem;
+      border-radius: 9999px;
+      border: 1px solid #1e1e2e;
+      background: #12121a;
+      color: #9090b0;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .sector-btn.active, .sector-btn:hover {
+      border-color: #7c5cfc;
+      color: #e8e8f0;
+      background: rgba(124,92,252,0.15);
+    }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0a0a0f; }
+    ::-webkit-scrollbar-thumb { background: #1e1e2e; border-radius: 3px; }
+
+    /* ─── LIGHT MODE ───────────────────────────────────────── */
+    html[data-theme="light"] body { background: #f5f5ff !important; color: #1a1a2e !important; }
+    html[data-theme="light"] .nav-blur {
+      background: rgba(248,248,255,0.93) !important;
+      border-bottom-color: rgba(200,200,230,0.8) !important;
+    }
+    html[data-theme="light"] .gradient-text {
+      background: linear-gradient(135deg, #2a2060 0%, #7c5cfc 50%, #0080b0 100%) !important;
+      -webkit-background-clip: text !important;
+      background-clip: text !important;
+      -webkit-text-fill-color: transparent !important;
+    }
+    html[data-theme="light"] .sector-btn {
+      background: #f0f0ff !important; border-color: #d0d0e8 !important; color: #5a5a90 !important;
+    }
+    html[data-theme="light"] .sector-btn.active,
+    html[data-theme="light"] .sector-btn:hover { color: #1a1a2e !important; background: rgba(124,92,252,0.12) !important; }
+    html[data-theme="light"] input[type=range] { background: #d8d8f0 !important; }
+    html[data-theme="light"] ::-webkit-scrollbar-track { background: #f0f0ff; }
+    html[data-theme="light"] ::-webkit-scrollbar-thumb { background: #c8c8e8; }
+    /* Inline bg */
+    html[data-theme="light"] [style*="background:#0a0a0f"],
+    html[data-theme="light"] [style*="background: #0a0a0f"] { background: #f5f5ff !important; }
+    html[data-theme="light"] [style*="background:#12121a"],
+    html[data-theme="light"] [style*="background: #12121a"] { background: #ffffff !important; }
+    html[data-theme="light"] [style*="background:#0f0f18"],
+    html[data-theme="light"] [style*="background: #0f0f18"] { background: #ffffff !important; }
+    html[data-theme="light"] [style*="background:rgba(10,10,15"],
+    html[data-theme="light"] [style*="background: rgba(10,10,15"] { background: rgba(248,248,255,0.93) !important; }
+    /* Borders */
+    html[data-theme="light"] [style*="#1e1e2e"] { border-color: #e0e0f0 !important; }
+    html[data-theme="light"] [style*="rgba(30,30,46"] { border-color: rgba(200,200,230,0.8) !important; }
+    /* Tailwind class overrides */
+    html[data-theme="light"] .text-muted  { color: #404080 !important; }
+    html[data-theme="light"] .text-light  { color: #1a1a2e !important; }
+    html[data-theme="light"] .hover\:text-light:hover { color: #1a1a2e !important; }
+    /* Inline text color overrides */
+    html[data-theme="light"] [style*="color:#e8e8f0"],
+    html[data-theme="light"] [style*="color: #e8e8f0"] { color: #1a1a2e !important; }
+    html[data-theme="light"] [style*="color:#9090b0"],
+    html[data-theme="light"] [style*="color: #9090b0"] { color: #404080 !important; }
+    html[data-theme="light"] [style*="color:#6b6b8a"],
+    html[data-theme="light"] [style*="color: #6b6b8a"] { color: #4545a0 !important; }
+    html[data-theme="light"] [style*="color:#b0b0c8"],
+    html[data-theme="light"] [style*="color: #b0b0c8"] { color: #383878 !important; }
+    html[data-theme="light"] [style*="color:#4a4a6a"],
+    html[data-theme="light"] [style*="color: #4a4a6a"] { color: #505090 !important; }
+    html[data-theme="light"] [style*="color:#3a3a5a"],
+    html[data-theme="light"] [style*="color: #3a3a5a"] { color: #505090 !important; }
+    html[data-theme="light"] [style*="color:#4a4a62"],
+    html[data-theme="light"] [style*="color: #4a4a62"] { color: #505090 !important; }
+    html[data-theme="light"] [style*="color:#3a3a52"],
+    html[data-theme="light"] [style*="color: #3a3a52"] { color: #505090 !important; }
+    html[data-theme="light"] [style*="color:#a78bfa"],
+    html[data-theme="light"] [style*="color: #a78bfa"] { color: #5030cc !important; }
+  </style>
+  <script>(function(){var t=localStorage.getItem('revento-theme');if(t==='light')document.documentElement.setAttribute('data-theme','light');})();</script>
+</head>
+
+<body class="font-sans overflow-x-hidden">
+
+<!-- ═══════════════════════ NAV ═══════════════════════ -->
+<nav class="nav-blur fixed top-0 left-0 right-0 z-50">
+  <div class="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
+    <span class="font-display font-bold text-xl tracking-tight">
+      Revento<span style="color:#7c5cfc">AI</span>
+    </span>
+    <div class="hidden md:flex items-center gap-8 text-sm text-muted">
+      <a href="#ozellikler" class="hover:text-light transition-colors">Özellikler</a>
+      <a href="#nasil-calisir" class="hover:text-light transition-colors">Nasıl Çalışır</a>
+      <a href="#karsilastirma" class="hover:text-light transition-colors">Karşılaştırma</a>
+      <a href="#demo" class="hover:text-light transition-colors">Demo</a>
+    </div>
+    <div class="flex items-center gap-3">
+      <a href="#" onclick="openLoginModal();return false;"
+         class="hidden md:inline-flex text-sm px-5 py-2 rounded-full font-medium transition-all"
+         style="border:1px solid #1e1e2e;color:#e8e8f0;background:rgba(255,255,255,0.03);"
+         onmouseover="this.style.background='rgba(255,255,255,0.07)'"
+         onmouseout="this.style.background='rgba(255,255,255,0.03)'">
+        Giriş Yap
+      </a>
+      <a href="#" onclick="Calendly.initPopupWidget({url:'https://calendly.com/teoman-reventotr/30min'});return false;"
+         class="text-sm px-5 py-2 rounded-full font-medium transition-all"
+         style="background:rgba(124,92,252,0.9);color:#fff;box-shadow:0 0 20px rgba(124,92,252,0.4);"
+         onmouseover="this.style.background='rgba(124,92,252,1)'"
+         onmouseout="this.style.background='rgba(124,92,252,0.9)'">
+        Demo Talep Et
+      </a>
+      <!-- Theme toggle -->
+      <button id="theme-toggle" onclick="toggleTheme()"
+              class="flex items-center justify-center w-8 h-8 rounded-lg transition-colors"
+              style="background:rgba(255,255,255,0.04);border:1px solid #1e1e2e;color:#9090b0;"
+              title="Tema değiştir"></button>
+      <!-- Hamburger — mobile only -->
+      <button id="menuBtn" class="md:hidden flex flex-col justify-center gap-1.5 w-9 h-9 p-1.5 rounded-lg transition-colors"
+              style="background:rgba(255,255,255,0.04);border:1px solid #1e1e2e;"
+              onclick="toggleMobileMenu()" aria-label="Menü">
+        <span id="hb1" class="block h-0.5 rounded-full transition-all duration-300" style="background:#e8e8f0;"></span>
+        <span id="hb2" class="block h-0.5 rounded-full transition-all duration-300" style="background:#e8e8f0;"></span>
+        <span id="hb3" class="block h-0.5 rounded-full transition-all duration-300" style="background:#e8e8f0;"></span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- Mobile menu panel -->
+<div id="mobileMenu" class="md:hidden fixed top-16 left-0 right-0 z-40 pointer-events-none"
+     style="transition:opacity 0.2s ease,transform 0.2s ease;opacity:0;transform:translateY(-8px);">
+  <div class="px-6 py-5 flex flex-col gap-1"
+       style="background:rgba(10,10,15,0.97);border-bottom:1px solid #1e1e2e;backdrop-filter:blur(24px);">
+    <a href="#ozellikler" onclick="closeMobileMenu()" class="text-sm py-3 px-2 rounded-lg transition-colors hover:text-light" style="color:#9090b0;border-bottom:1px solid #1e1e2e;">Özellikler</a>
+    <a href="#nasil-calisir" onclick="closeMobileMenu()" class="text-sm py-3 px-2 rounded-lg transition-colors hover:text-light" style="color:#9090b0;border-bottom:1px solid #1e1e2e;">Nasıl Çalışır</a>
+    <a href="#karsilastirma" onclick="closeMobileMenu()" class="text-sm py-3 px-2 rounded-lg transition-colors hover:text-light" style="color:#9090b0;border-bottom:1px solid #1e1e2e;">Karşılaştırma</a>
+    <a href="#demo" onclick="closeMobileMenu()" class="text-sm py-3 px-2 rounded-lg transition-colors hover:text-light" style="color:#9090b0;border-bottom:1px solid #1e1e2e;">Demo</a>
+    <a href="#" onclick="closeMobileMenu();openLoginModal();return false;" class="text-sm py-3 px-2 rounded-lg transition-colors hover:text-light" style="color:#9090b0;">Giriş Yap</a>
+  </div>
+</div>
+
+<!-- ═══════════════════════ HERO ═══════════════════════ -->
+<section class="noise-bg pt-36 pb-28 px-6 relative overflow-hidden">
+  <div class="max-w-6xl mx-auto grid md:grid-cols-2 gap-16 items-center">
+
+    <div>
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-6"
+           style="background:rgba(124,92,252,0.12);border:1px solid rgba(124,92,252,0.3);color:#a78bfa;">
+        <span class="w-1.5 h-1.5 rounded-full bg-accent inline-block" style="animation:pulse-dot 2s ease-in-out infinite;"></span>
+        AI Destekli Müşteri Kazanım Sistemi
+      </div>
+
+      <h1 class="font-display text-4xl md:text-5xl font-bold leading-tight mb-6">
+        Hiçbir potansiyel müşteriyi<br/>
+        <span class="gradient-text">kaçırmadan randevuya çevir</span>
+      </h1>
+
+      <p class="text-muted text-lg leading-relaxed mb-8 max-w-lg">
+        WhatsApp, Instagram DM, Telegram ve web formundan gelen tüm müşteriler tek panelde. AI anında yanıt verir, randevu oluşturur, hatırlatma gönderir ve eski müşteriyi geri kazanır.
+      </p>
+
+      <div class="flex flex-wrap gap-4 mb-10">
+        <a href="#" onclick="Calendly.initPopupWidget({url:'https://calendly.com/teoman-reventotr/30min'});return false;"
+           class="px-6 py-3 rounded-xl font-semibold text-sm transition-all"
+           style="background:#7c5cfc;color:#fff;box-shadow:0 4px 24px rgba(124,92,252,0.4);">
+          Ücretsiz Demo İste
+        </a>
+        <a href="#nasil-calisir" class="px-6 py-3 rounded-xl font-semibold text-sm border transition-all"
+           style="border-color:#1e1e2e;color:#e8e8f0;background:rgba(255,255,255,0.03);">
+          Nasıl Çalışır? →
+        </a>
+      </div>
+
+      <div class="flex items-center gap-6 text-sm">
+        <div>
+          <span class="font-display font-bold text-2xl" style="color:#7c5cfc;">%40+</span>
+          <p class="text-muted text-xs mt-0.5">Daha fazla randevu</p>
+        </div>
+        <div class="w-px h-10" style="background:#1e1e2e;"></div>
+        <div>
+          <span class="font-display font-bold text-2xl" style="color:#00d4ff;">&lt; 60 sn</span>
+          <p class="text-muted text-xs mt-0.5">Ortalama yanıt süresi</p>
+        </div>
+        <div class="w-px h-10" style="background:#1e1e2e;"></div>
+        <div>
+          <span class="font-display font-bold text-2xl text-light">5 Kanal</span>
+          <p class="text-muted text-xs mt-0.5">Tek dashboard</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Mock -->
+    <div class="relative hidden md:block">
+      <!-- Glow halo -->
+      <div class="absolute inset-0 rounded-2xl blur-3xl pointer-events-none"
+           style="background:linear-gradient(135deg,rgba(124,92,252,0.35),rgba(0,212,255,0.15));transform:scale(0.9) translateY(16px);"></div>
+
+      <!-- Browser frame -->
+      <div class="relative rounded-xl overflow-hidden"
+           style="border:1px solid #2a2a3e;box-shadow:0 32px 80px rgba(0,0,0,0.6),0 0 0 1px rgba(124,92,252,0.12);transform:perspective(1400px) rotateY(-5deg) rotateX(2deg);">
+
+        <!-- Browser chrome -->
+        <div class="flex items-center gap-3 px-4 py-2.5" style="background:#16162a;border-bottom:1px solid #1e1e2e;">
+          <div class="flex gap-1.5 flex-shrink-0">
+            <div class="w-3 h-3 rounded-full" style="background:#ff5f57;"></div>
+            <div class="w-3 h-3 rounded-full" style="background:#febc2e;"></div>
+            <div class="w-3 h-3 rounded-full" style="background:#28c840;"></div>
+          </div>
+          <div class="flex-1 mx-2">
+            <div class="rounded-md px-3 py-1 text-xs flex items-center gap-1.5"
+                 style="background:#0a0a0f;color:#9090b0;border:1px solid #1e1e2e;font-family:monospace;">
+              <svg class="w-3 h-3 flex-shrink-0" fill="none" stroke="#9090b0" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z"/></svg>
+              app.reventoai.com
+            </div>
+          </div>
+        </div>
+
+        <!-- App shell -->
+        <div class="flex" style="height:338px;background:#0a0a0f;">
+
+          <!-- Sidebar -->
+          <div class="flex flex-col items-center pt-4 pb-3 gap-3 flex-shrink-0"
+               style="width:46px;background:#12121a;border-right:1px solid #1e1e2e;">
+            <div class="w-7 h-7 rounded-lg flex items-center justify-center mb-1"
+                 style="background:linear-gradient(135deg,#7c5cfc,#00d4ff);">
+              <svg class="w-4 h-4" fill="none" stroke="#fff" stroke-width="2" viewBox="0 0 24 24"><path d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/></svg>
+            </div>
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(124,92,252,0.18);">
+              <svg class="w-4 h-4" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z"/></svg>
+            </div>
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(255,255,255,0.04);">
+              <svg class="w-4 h-4" fill="none" stroke="#9090b0" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"/></svg>
+            </div>
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(255,255,255,0.04);">
+              <svg class="w-4 h-4" fill="none" stroke="#9090b0" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/></svg>
+            </div>
+            <div class="w-8 h-8 rounded-lg flex items-center justify-center" style="background:rgba(255,255,255,0.04);">
+              <svg class="w-4 h-4" fill="none" stroke="#9090b0" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"/></svg>
+            </div>
+          </div>
+
+          <!-- Main panel -->
+          <div class="flex-1 flex flex-col overflow-hidden">
+
+            <!-- Tab bar -->
+            <div class="flex flex-shrink-0" style="background:#0f0f18;border-bottom:1px solid #1e1e2e;">
+              <button onclick="switchMockTab('leads')" id="mock-btn-leads"
+                      class="px-3 py-2 text-xs font-medium whitespace-nowrap flex-shrink-0"
+                      style="color:#7c5cfc;border-bottom:2px solid #7c5cfc;background:transparent;cursor:pointer;">Pot. Müşteriler</button>
+              <button onclick="switchMockTab('appts')" id="mock-btn-appts"
+                      class="px-3 py-2 text-xs font-medium whitespace-nowrap flex-shrink-0"
+                      style="color:#9090b0;border-bottom:2px solid transparent;background:transparent;cursor:pointer;">Randevular</button>
+              <button onclick="switchMockTab('customers')" id="mock-btn-customers"
+                      class="px-3 py-2 text-xs font-medium whitespace-nowrap flex-shrink-0"
+                      style="color:#9090b0;border-bottom:2px solid transparent;background:transparent;cursor:pointer;">Müşteriler</button>
+              <button onclick="switchMockTab('lifecycle')" id="mock-btn-lifecycle"
+                      class="px-3 py-2 text-xs font-medium whitespace-nowrap flex-shrink-0"
+                      style="color:#9090b0;border-bottom:2px solid transparent;background:transparent;cursor:pointer;">Geri Kazanım</button>
+              <div class="ml-auto px-3 py-2 flex items-center gap-1.5 flex-shrink-0">
+                <div class="w-1.5 h-1.5 rounded-full" style="background:#7c5cfc;animation:pulse-dot 2s ease-in-out infinite;"></div>
+                <span class="text-xs font-medium" style="color:#7c5cfc;">AI</span>
+              </div>
+            </div>
+
+            <!-- Tab: Lead'ler -->
+            <div id="mock-tab-leads" style="display:flex;flex:1;flex-direction:column;overflow:hidden;background:#0f0f18;">
+
+              <!-- Row 1 -->
+              <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                     style="background:linear-gradient(135deg,#7c5cfc,#5a3fd4);color:#fff;">EŞ</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5 mb-0.5">
+                    <span class="text-xs font-semibold" style="color:#e8e8f0;">Elif Şahin</span>
+                    <span class="text-xs" style="color:#3a3a52;">·</span>
+                    <span class="text-xs" style="color:#9090b0;">Kalıcı Makyaj</span>
+                  </div>
+                  <p class="text-xs truncate" style="color:#4a4a62;">Fiyat bilgisi alabilir miyim?</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                        style="background:rgba(0,212,255,0.1);color:#00d4ff;border:1px solid rgba(0,212,255,0.2);">Yeni</span>
+                </div>
+              </div>
+
+              <!-- Row 2 -->
+              <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;background:rgba(124,92,252,0.03);">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                     style="background:linear-gradient(135deg,#E1306C,#f77737);color:#fff;">AK</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5 mb-0.5">
+                    <span class="text-xs font-semibold" style="color:#e8e8f0;">Ayşe Kaya</span>
+                    <span class="text-xs" style="color:#3a3a52;">·</span>
+                    <span class="text-xs" style="color:#9090b0;">Lazer Epilasyon</span>
+                  </div>
+                  <p class="text-xs truncate" style="color:#4a4a62;">Uygun slot için linke tıkladım...</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24"><defs><linearGradient id="ig-m1" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#f09433"/><stop offset="100%" style="stop-color:#bc1888"/></linearGradient></defs><path fill="url(#ig-m1)" d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                        style="background:rgba(251,191,36,0.1);color:#fbbf24;border:1px solid rgba(251,191,36,0.2);">Slot Önerildi</span>
+                </div>
+              </div>
+
+              <!-- Row 3 -->
+              <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                     style="background:linear-gradient(135deg,#059669,#10b981);color:#fff;">MD</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5 mb-0.5">
+                    <span class="text-xs font-semibold" style="color:#e8e8f0;">Murat Demir</span>
+                    <span class="text-xs" style="color:#3a3a52;">·</span>
+                    <span class="text-xs" style="color:#9090b0;">Cilt Bakımı</span>
+                  </div>
+                  <p class="text-xs truncate" style="color:#4a4a62;">Randevuyu oluşturdum, teşekkürler</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                        style="background:rgba(16,185,129,0.1);color:#10b981;border:1px solid rgba(16,185,129,0.2);">Randevu Oluşturuldu</span>
+                </div>
+              </div>
+
+              <!-- Row 4 -->
+              <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                     style="background:linear-gradient(135deg,#7c5cfc,#00d4ff);color:#fff;">SA</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center gap-1.5 mb-0.5">
+                    <span class="text-xs font-semibold" style="color:#e8e8f0;">Selin Arslan</span>
+                    <span class="text-xs" style="color:#3a3a52;">·</span>
+                    <span class="text-xs" style="color:#9090b0;">Protez Tırnak</span>
+                  </div>
+                  <p class="text-xs truncate" style="color:#4a4a62;">Tamam görüşürüz 👍</p>
+                </div>
+                <div class="flex items-center gap-2 flex-shrink-0">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24"><defs><linearGradient id="ig-m2" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" style="stop-color:#f09433"/><stop offset="100%" style="stop-color:#bc1888"/></linearGradient></defs><path fill="url(#ig-m2)" d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium"
+                        style="background:rgba(124,92,252,0.12);color:#a78bfa;border:1px solid rgba(124,92,252,0.25);">Takipte</span>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Lead'ler bottom stats -->
+            <div class="px-4 py-2 flex items-center gap-4 flex-shrink-0"
+                 style="background:#12121a;border-top:1px solid #1e1e2e;">
+              <div class="flex items-center gap-1.5">
+                <div class="w-2 h-2 rounded-full" style="background:#25D366;"></div>
+                <span class="text-xs" style="color:#9090b0;">WhatsApp: 2</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <div class="w-2 h-2 rounded-full" style="background:#E1306C;"></div>
+                <span class="text-xs" style="color:#9090b0;">Instagram: 2</span>
+              </div>
+              <div class="ml-auto flex items-center gap-1">
+                <div class="w-1.5 h-1.5 rounded-full" style="background:#7c5cfc;animation:pulse-dot 2s ease-in-out infinite;"></div>
+                <span class="text-xs font-medium" style="color:#7c5cfc;">Canlı</span>
+              </div>
+            </div>
+            </div><!-- /mock-tab-leads -->
+
+            <!-- Tab: Randevular -->
+            <div id="mock-tab-appts" style="display:none;flex:1;flex-direction:column;overflow:hidden;background:#0f0f18;">
+              <div style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+                <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                  <div class="flex-shrink-0 text-center" style="width:34px;">
+                    <p class="text-xs font-bold" style="color:#7c5cfc;">Bug</p>
+                    <p class="text-xs" style="color:#9090b0;">14:00</p>
+                  </div>
+                  <div class="w-px flex-shrink-0" style="height:28px;background:#1e1e2e;"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Elif Şahin</p>
+                    <p class="text-xs" style="color:#9090b0;">Kalıcı Makyaj</p>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                        style="background:rgba(16,185,129,0.1);color:#10b981;border:1px solid rgba(16,185,129,0.2);">✓ Hatırlatma</span>
+                </div>
+                <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;background:rgba(124,92,252,0.03);">
+                  <div class="flex-shrink-0 text-center" style="width:34px;">
+                    <p class="text-xs font-bold" style="color:#a78bfa;">Yar</p>
+                    <p class="text-xs" style="color:#9090b0;">10:30</p>
+                  </div>
+                  <div class="w-px flex-shrink-0" style="height:28px;background:#1e1e2e;"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Murat Demir</p>
+                    <p class="text-xs" style="color:#9090b0;">Cilt Bakımı</p>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                        style="background:rgba(0,212,255,0.1);color:#00d4ff;border:1px solid rgba(0,212,255,0.2);">Onaylandı</span>
+                </div>
+                <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                  <div class="flex-shrink-0 text-center" style="width:34px;">
+                    <p class="text-xs font-bold" style="color:#9090b0;">Cum</p>
+                    <p class="text-xs" style="color:#9090b0;">16:00</p>
+                  </div>
+                  <div class="w-px flex-shrink-0" style="height:28px;background:#1e1e2e;"></div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Zeynep Kara</p>
+                    <p class="text-xs" style="color:#9090b0;">Lazer Epilasyon</p>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                        style="background:rgba(251,191,36,0.1);color:#fbbf24;border:1px solid rgba(251,191,36,0.2);">Bekliyor</span>
+                </div>
+              </div>
+              <div class="px-4 py-2 flex items-center gap-4 flex-shrink-0" style="background:#12121a;border-top:1px solid #1e1e2e;">
+                <span class="text-xs" style="color:#9090b0;">Bugün: <strong style="color:#e8e8f0;">1</strong></span>
+                <span class="text-xs" style="color:#9090b0;">Bu hafta: <strong style="color:#e8e8f0;">3</strong></span>
+                <span class="text-xs" style="color:#9090b0;">İptal: <strong style="color:#10b981;">0</strong></span>
+                <div class="ml-auto flex items-center gap-1">
+                  <div class="w-1.5 h-1.5 rounded-full" style="background:#7c5cfc;animation:pulse-dot 2s ease-in-out infinite;"></div>
+                  <span class="text-xs font-medium" style="color:#7c5cfc;">Canlı</span>
+                </div>
+              </div>
+            </div><!-- /mock-tab-appts -->
+
+            <!-- Tab: Müşteriler -->
+            <div id="mock-tab-customers" style="display:none;flex:1;flex-direction:column;overflow:hidden;background:#0f0f18;">
+              <div style="flex:1;overflow:hidden;display:flex;flex-direction:column;">
+                <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                       style="background:linear-gradient(135deg,#E1306C,#f77737);color:#fff;">AK</div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Ayşe Kaya</p>
+                    <p class="text-xs" style="color:#9090b0;">Son randevu: 28 gün önce</p>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                        style="background:rgba(251,191,36,0.1);color:#fbbf24;border:1px solid rgba(251,191,36,0.2);">30. Gün Hazır</span>
+                </div>
+                <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;background:rgba(124,92,252,0.03);">
+                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                       style="background:linear-gradient(135deg,#7c5cfc,#00d4ff);color:#fff;">SA</div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Selin Arslan</p>
+                    <p class="text-xs" style="color:#9090b0;">Son randevu: 12 gün önce</p>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                        style="background:rgba(16,185,129,0.1);color:#10b981;border:1px solid rgba(16,185,129,0.2);">Aktif</span>
+                </div>
+                <div class="px-4 py-3 flex items-center gap-3 flex-shrink-0" style="border-bottom:1px solid #1a1a28;">
+                  <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+                       style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;">HY</div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Hande Yıldız</p>
+                    <p class="text-xs" style="color:#9090b0;">Son randevu: 52 gün önce</p>
+                  </div>
+                  <span class="text-xs px-2 py-0.5 rounded-full font-medium flex-shrink-0"
+                        style="background:rgba(124,92,252,0.12);color:#a78bfa;border:1px solid rgba(124,92,252,0.25);">50. Gün ✓</span>
+                </div>
+              </div>
+              <div class="px-4 py-2 flex items-center gap-4 flex-shrink-0" style="background:#12121a;border-top:1px solid #1e1e2e;">
+                <span class="text-xs" style="color:#9090b0;">Bu ay yeni: <strong style="color:#e8e8f0;">3</strong></span>
+                <span class="text-xs" style="color:#9090b0;">Geri kazanılan: <strong style="color:#10b981;">2</strong></span>
+                <div class="ml-auto flex items-center gap-1">
+                  <div class="w-1.5 h-1.5 rounded-full" style="background:#7c5cfc;animation:pulse-dot 2s ease-in-out infinite;"></div>
+                  <span class="text-xs font-medium" style="color:#7c5cfc;">Canlı</span>
+                </div>
+              </div>
+            </div><!-- /mock-tab-customers -->
+
+            <!-- Tab: Geri Kazanım -->
+            <div id="mock-tab-lifecycle" style="display:none;flex:1;flex-direction:column;overflow:hidden;background:#0f0f18;">
+              <div style="flex:1;overflow:hidden;display:flex;flex-direction:column;padding:12px;gap:10px;">
+                <div class="rounded-xl p-3 flex items-center gap-3" style="background:#12121a;border:1px solid rgba(251,191,36,0.25);">
+                  <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                       style="background:rgba(251,191,36,0.12);">
+                    <span class="text-sm font-bold" style="color:#fbbf24;">30</span>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Hatırlatma Mesajı</p>
+                    <p class="text-xs" style="color:#9090b0;">3 kişiye otomatik gönderildi</p>
+                  </div>
+                  <div class="w-2 h-2 rounded-full flex-shrink-0" style="background:#fbbf24;"></div>
+                </div>
+                <div class="rounded-xl p-3 flex items-center gap-3" style="background:#12121a;border:1px solid rgba(249,115,22,0.25);">
+                  <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                       style="background:rgba(249,115,22,0.12);">
+                    <span class="text-sm font-bold" style="color:#f97316;">50</span>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Yeniden Kazanım</p>
+                    <p class="text-xs" style="color:#9090b0;">1 kişi tetiklendi</p>
+                  </div>
+                  <div class="w-2 h-2 rounded-full flex-shrink-0" style="background:#f97316;"></div>
+                </div>
+                <div class="rounded-xl p-3 flex items-center gap-3" style="background:#12121a;border:1px solid rgba(239,68,68,0.25);">
+                  <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+                       style="background:rgba(239,68,68,0.12);">
+                    <span class="text-sm font-bold" style="color:#ef4444;">75</span>
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs font-semibold" style="color:#e8e8f0;">Son Şans Kampanyası</p>
+                    <p class="text-xs" style="color:#9090b0;">2 kişiye gönderildi</p>
+                  </div>
+                  <div class="w-2 h-2 rounded-full flex-shrink-0" style="background:#ef4444;"></div>
+                </div>
+              </div>
+              <div class="px-4 py-2 flex items-center gap-4 flex-shrink-0" style="background:#12121a;border-top:1px solid #1e1e2e;">
+                <span class="text-xs" style="color:#9090b0;">Bu ay kazanılan: <strong style="color:#10b981;">4 kişi</strong></span>
+                <div class="ml-auto flex items-center gap-1">
+                  <div class="w-1.5 h-1.5 rounded-full" style="background:#7c5cfc;animation:pulse-dot 2s ease-in-out infinite;"></div>
+                  <span class="text-xs font-medium" style="color:#7c5cfc;">Otomatik</span>
+                </div>
+              </div>
+            </div><!-- /mock-tab-lifecycle -->
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ CHANNELS STRIP ═══════════════════════ -->
+<section class="py-10 px-6" style="border-top:1px solid #1e1e2e;border-bottom:1px solid #1e1e2e;background:#0d0d15;">
+  <div class="max-w-4xl mx-auto">
+    <p class="text-center text-xs text-muted uppercase tracking-widest mb-7">Şu anda bu kanallarla çalışıyor</p>
+    <div class="flex flex-wrap items-center justify-center gap-6 md:gap-10">
+
+      <!-- WhatsApp -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+             style="background:rgba(37,211,102,0.12);border:1px solid rgba(37,211,102,0.2);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="#25D366">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+          </svg>
+        </div>
+        <span class="text-sm font-medium" style="color:#b0b0c8;">WhatsApp</span>
+      </div>
+
+      <!-- Instagram -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+             style="background:rgba(225,48,108,0.12);border:1px solid rgba(225,48,108,0.2);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="url(#igGrad)">
+            <defs>
+              <linearGradient id="igGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f09433"/>
+                <stop offset="25%" stop-color="#e6683c"/>
+                <stop offset="50%" stop-color="#dc2743"/>
+                <stop offset="75%" stop-color="#cc2366"/>
+                <stop offset="100%" stop-color="#bc1888"/>
+              </linearGradient>
+            </defs>
+            <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
+          </svg>
+        </div>
+        <span class="text-sm font-medium" style="color:#b0b0c8;">Instagram DM</span>
+      </div>
+
+      <!-- Telegram -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+             style="background:rgba(0,136,204,0.12);border:1px solid rgba(0,136,204,0.2);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="#229ED9">
+            <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+          </svg>
+        </div>
+        <span class="text-sm font-medium" style="color:#b0b0c8;">Telegram</span>
+      </div>
+
+      <!-- Web Formu -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+             style="background:rgba(124,92,252,0.12);border:1px solid rgba(124,92,252,0.2);">
+          <svg class="w-5 h-5" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253"/>
+          </svg>
+        </div>
+        <span class="text-sm font-medium" style="color:#b0b0c8;">Web Formu</span>
+      </div>
+
+      <!-- Booking Formu -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0"
+             style="background:rgba(0,212,255,0.1);border:1px solid rgba(0,212,255,0.2);">
+          <svg class="w-5 h-5" fill="none" stroke="#00d4ff" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+          </svg>
+        </div>
+        <span class="text-sm font-medium" style="color:#b0b0c8;">Booking Formu</span>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ PROBLEM ═══════════════════════ -->
+<section class="py-24 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-16">
+      <p class="text-sm font-medium mb-3" style="color:#7c5cfc;">Tanıdık geliyor mu?</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold">
+        Kaçan müşteri, kaybedilen ciro.
+      </h2>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6">
+      <div class="rounded-2xl p-6 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4"
+             style="background:rgba(255,77,109,0.12);">
+          <svg class="w-5 h-5" fill="none" stroke="#ff4d6d" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Geç dönüş = kaybedilen müşteri</h3>
+        <p class="text-sm text-muted leading-relaxed">3 saat içinde yanıt alamayan potansiyel müşterilerin büyük çoğunluğu rakibinize gidiyor. Siz Instagram DM'e bakmadan önce çoktan gitmiş oluyor.</p>
+      </div>
+
+      <div class="rounded-2xl p-6 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4"
+             style="background:rgba(255,77,109,0.12);">
+          <svg class="w-5 h-5" fill="none" stroke="#ff4d6d" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Dağınık kanallar, karışık takip</h3>
+        <p class="text-sm text-muted leading-relaxed">WhatsApp'ta biri, Instagram'da biri, formda biri. Hangisine dönüldü, hangisi unutuldu belli değil. Önemli müşteriler karışıklıkta kayboluyor.</p>
+      </div>
+
+      <div class="rounded-2xl p-6 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-4"
+             style="background:rgba(255,77,109,0.12);">
+          <svg class="w-5 h-5" fill="none" stroke="#ff4d6d" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.182 16.318A4.486 4.486 0 0012.016 15a4.486 4.486 0 00-3.198 1.318M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9.75 9.75c0 .414-.168.75-.375.75S9 10.164 9 9.75s.168-.75.375-.75.375.336.375.75zm-.375 0h.008v.015h-.008V9.75zm5.625 0c0 .414-.168.75-.375.75s-.375-.336-.375-.75.168-.75.375-.75.375.336.375.75zm-.375 0h.008v.015h-.008V9.75z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Eski müşteri geri gelmiyor</h3>
+        <p class="text-sm text-muted leading-relaxed">Randevu tamamlandı, müşteri gitti. Kimse geri aramadı, mesaj göndermedi. 30-60 gün sonra müşteri sizi tamamen unutuyor; kazanmak için ikinci şans kaçıyor.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ SOLUTION ═══════════════════════ -->
+<section class="py-24 px-6" style="background:linear-gradient(180deg,#0a0a0f 0%,rgba(124,92,252,0.04) 50%,#0a0a0f 100%);">
+  <div class="max-w-4xl mx-auto text-center">
+    <p class="text-sm font-medium mb-3" style="color:#00d4ff;">Çözüm</p>
+    <h2 class="font-display text-3xl md:text-4xl font-bold mb-6">
+      Tek beyin, beş kanal, <span class="gradient-text">sıfır kaçan müşteri</span>
+    </h2>
+    <p class="text-muted text-lg leading-relaxed max-w-2xl mx-auto">
+      ReventoAI, hangi kanaldan yazarlarsa yazsınlar tüm müşteri adaylarını tek akıllı sistemde toplar. Saniyeler içinde yanıt verir, slotları gösterir, randevu oluşturur ve takibi otomatize eder.
+    </p>
+
+    <div class="mt-14 grid md:grid-cols-2 gap-4 text-left">
+      <div class="gradient-border rounded-2xl p-6 card-hover" style="background:#12121a;">
+        <div class="flex items-start gap-4">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+               style="background:rgba(124,92,252,0.15);">
+            <svg class="w-5 h-5" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z"/>
+            </svg>
+          </div>
+          <div>
+            <h4 class="font-semibold text-light mb-1">Anlık AI yanıtı</h4>
+            <p class="text-sm text-muted">Müşteri hangi kanaldan yazarsa yazsın, AI saniyeler içinde devreye girer ve doğru soru akışını başlatır.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gradient-border rounded-2xl p-6 card-hover" style="background:#12121a;">
+        <div class="flex items-start gap-4">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+               style="background:rgba(0,212,255,0.1);">
+            <svg class="w-5 h-5" fill="none" stroke="#00d4ff" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5"/>
+            </svg>
+          </div>
+          <div>
+            <h4 class="font-semibold text-light mb-1">Otomatik randevu motoru</h4>
+            <p class="text-sm text-muted">Müsait slotları önerir, seçim yapılınca randevuyu oluşturur, slot kapanır, dashboard anında güncellenir.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gradient-border rounded-2xl p-6 card-hover" style="background:#12121a;">
+        <div class="flex items-start gap-4">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+               style="background:rgba(124,92,252,0.15);">
+            <svg class="w-5 h-5" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+            </svg>
+          </div>
+          <div>
+            <h4 class="font-semibold text-light mb-1">Hatırlatma ve takip</h4>
+            <p class="text-sm text-muted">Randevu öncesi hatırlatmalar otomatik gider. İptal olursa slot tekrar açılır, işletme anında haberdar olur.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="gradient-border rounded-2xl p-6 card-hover" style="background:#12121a;">
+        <div class="flex items-start gap-4">
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0"
+               style="background:rgba(0,212,255,0.1);">
+            <svg class="w-5 h-5" fill="none" stroke="#00d4ff" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z"/>
+            </svg>
+          </div>
+          <div>
+            <h4 class="font-semibold text-light mb-1">Müşteri geri kazanım</h4>
+            <p class="text-sm text-muted">30 / 50 / 75 gün tetiklerine göre otomatik mesaj gider. Eski müşteri sistematik olarak geri çekilir, kayıp önlenir.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ FEATURES ═══════════════════════ -->
+<section id="ozellikler" class="py-24 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-16">
+      <p class="text-sm font-medium mb-3" style="color:#7c5cfc;">Özellikler</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold">Her şey tek platformda</h2>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-5">
+      <!-- Feature 1 -->
+      <div class="rounded-2xl p-7 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-5"
+             style="background:rgba(124,92,252,0.15);">
+          <svg class="w-5 h-5" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Çok Kanallı Dashboard</h3>
+        <p class="text-sm text-muted leading-relaxed">WhatsApp, Instagram, Telegram, web formu ve chatbot — hepsi tek ekranda. Kaynağına göre filtrele, önceliklendir.</p>
+      </div>
+
+      <!-- Feature 2 -->
+      <div class="rounded-2xl p-7 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-5"
+             style="background:rgba(0,212,255,0.1);">
+          <svg class="w-5 h-5" fill="none" stroke="#00d4ff" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">AI Destekli Chatbot</h3>
+        <p class="text-sm text-muted leading-relaxed">Gelen mesajı analiz eder, hizmet ilgisini anlar ve müşteriyi doğru soru akışıyla randevuya yönlendirir.</p>
+      </div>
+
+      <!-- Feature 3 -->
+      <div class="rounded-2xl p-7 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-5"
+             style="background:rgba(124,92,252,0.15);">
+          <svg class="w-5 h-5" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5m-9-6h.008v.008H12v-.008zM12 15h.008v.008H12V15zm0 2.25h.008v.008H12v-.008zM9.75 15h.008v.008H9.75V15zm0 2.25h.008v.008H9.75v-.008zM7.5 15h.008v.008H7.5V15zm0 2.25h.008v.008H7.5v-.008zm6.75-4.5h.008v.008h-.008v-.008zm0 2.25h.008v.008h-.008V15zm0 2.25h.008v.008h-.008v-.008zm2.25-4.5h.008v.008H16.5v-.008zm0 2.25h.008v.008H16.5V15z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Akıllı Slot Yönetimi</h3>
+        <p class="text-sm text-muted leading-relaxed">Randevu alındığında slot kapanır, iptal geldiğinde tekrar açılır. Çift rezervasyon riski sıfır.</p>
+      </div>
+
+      <!-- Feature 4 -->
+      <div class="rounded-2xl p-7 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-5"
+             style="background:rgba(0,212,255,0.1);">
+          <svg class="w-5 h-5" fill="none" stroke="#00d4ff" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Otomatik Hatırlatmalar</h3>
+        <p class="text-sm text-muted leading-relaxed">Randevu 1 gün ve 1 saat öncesinde müşteriye otomatik mesaj gider. No-show oranı ciddi ölçüde düşer.</p>
+      </div>
+
+      <!-- Feature 5 -->
+      <div class="rounded-2xl p-7 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-5"
+             style="background:rgba(124,92,252,0.15);">
+          <svg class="w-5 h-5" fill="none" stroke="#7c5cfc" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Müşteri Geri Kazanım</h3>
+        <p class="text-sm text-muted leading-relaxed">30 / 50 / 75 gün döngüsünde eski müşteriye otomatik iletişim. Her tekrar randevu sayaçları sıfırlanır.</p>
+      </div>
+
+      <!-- Feature 6 -->
+      <div class="rounded-2xl p-7 card-hover" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center mb-5"
+             style="background:rgba(0,212,255,0.1);">
+          <svg class="w-5 h-5" fill="none" stroke="#00d4ff" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941"/>
+          </svg>
+        </div>
+        <h3 class="font-semibold text-light mb-2">Ciro ve Performans Takibi</h3>
+        <p class="text-sm text-muted leading-relaxed">Hangi kanal kaç randevu getirdi? Dönüşüm oranı nedir? Toplam ciro ne? Gerçek zamanlı analytics ekranında tek bakışta görün.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ FLOW ═══════════════════════ -->
+<section id="nasil-calisir" class="py-24 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-5xl mx-auto">
+    <div class="text-center mb-16">
+      <p class="text-sm font-medium mb-3" style="color:#7c5cfc;">Nasıl Çalışır?</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold">Müşteriden randevuya 5 adımda</h2>
+    </div>
+
+    <div class="relative">
+      <!-- Vertical line -->
+      <div class="absolute left-6 md:left-1/2 top-0 bottom-0 w-px md:-translate-x-px"
+           style="background:linear-gradient(180deg,#7c5cfc 0%,#00d4ff 100%);opacity:0.3;"></div>
+
+      <div class="space-y-10">
+        <!-- Step 1 -->
+        <div class="flow-step flex flex-col md:flex-row items-start md:items-center gap-6 md:gap-0">
+          <div class="md:w-1/2 md:pr-12 md:text-right order-2 md:order-1">
+            <h4 class="font-semibold text-light mb-1">Müşteri gelir</h4>
+            <p class="text-sm text-muted">WhatsApp, Instagram DM, Telegram veya web formundan gelen mesaj saniyeler içinde sisteme düşer.</p>
+          </div>
+          <div class="relative flex-shrink-0 z-10 order-1 md:order-2">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-sm"
+                 style="background:linear-gradient(135deg,#7c5cfc,#5a3fd4);box-shadow:0 0 20px rgba(124,92,252,0.4);">1</div>
+          </div>
+          <div class="md:w-1/2 md:pl-12 order-3 hidden md:block"></div>
+        </div>
+
+        <!-- Step 2 -->
+        <div class="flow-step flex flex-col md:flex-row items-start md:items-center gap-6 md:gap-0">
+          <div class="md:w-1/2 md:pr-12 order-2 md:order-1 hidden md:block"></div>
+          <div class="relative flex-shrink-0 z-10 order-1">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-sm"
+                 style="background:linear-gradient(135deg,#6a4ce0,#00b4d8);box-shadow:0 0 20px rgba(100,70,200,0.4);">2</div>
+          </div>
+          <div class="md:w-1/2 md:pl-12 order-3 md:order-3">
+            <h4 class="font-semibold text-light mb-1">AI anında yanıtlar</h4>
+            <p class="text-sm text-muted">Chatbot mesajı değerlendirir, hizmet ilgisini belirler ve konuşmayı randevuya yönlendirir.</p>
+          </div>
+        </div>
+
+        <!-- Step 3 -->
+        <div class="flow-step flex flex-col md:flex-row items-start md:items-center gap-6 md:gap-0">
+          <div class="md:w-1/2 md:pr-12 md:text-right order-2 md:order-1">
+            <h4 class="font-semibold text-light mb-1">Slot önerilir, randevu oluşur</h4>
+            <p class="text-sm text-muted">Müsait zamanlar sunulur, müşteri seçer. Slot kapanır, randevu dashboard'a düşer.</p>
+          </div>
+          <div class="relative flex-shrink-0 z-10 order-1 md:order-2">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-sm"
+                 style="background:linear-gradient(135deg,#4a9fd4,#00d4ff);box-shadow:0 0 20px rgba(0,180,216,0.4);">3</div>
+          </div>
+          <div class="md:w-1/2 md:pl-12 order-3 hidden md:block"></div>
+        </div>
+
+        <!-- Step 4 -->
+        <div class="flow-step flex flex-col md:flex-row items-start md:items-center gap-6 md:gap-0">
+          <div class="md:w-1/2 md:pr-12 order-2 md:order-1 hidden md:block"></div>
+          <div class="relative flex-shrink-0 z-10 order-1">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-sm"
+                 style="background:linear-gradient(135deg,#6a4ce0,#00b4d8);box-shadow:0 0 20px rgba(100,70,200,0.4);">4</div>
+          </div>
+          <div class="md:w-1/2 md:pl-12 order-3">
+            <h4 class="font-semibold text-light mb-1">Hatırlatmalar gider</h4>
+            <p class="text-sm text-muted">Randevu öncesi otomatik mesajlar gönderilir. No-show oranı düşer, iptal erken öğrenilir.</p>
+          </div>
+        </div>
+
+        <!-- Step 5 -->
+        <div class="flow-step flex flex-col md:flex-row items-start md:items-center gap-6 md:gap-0">
+          <div class="md:w-1/2 md:pr-12 md:text-right order-2 md:order-1">
+            <h4 class="font-semibold text-light mb-1">Geri kazanım döngüsü başlar</h4>
+            <p class="text-sm text-muted">Randevu tamamlandı. 30 / 50 / 75 günlük takip sistemi devreye girer. Müşteri geri çekilene kadar akış devam eder.</p>
+          </div>
+          <div class="relative flex-shrink-0 z-10 order-1 md:order-2">
+            <div class="w-12 h-12 rounded-2xl flex items-center justify-center font-display font-bold text-sm"
+                 style="background:linear-gradient(135deg,#7c5cfc,#00d4ff);box-shadow:0 0 20px rgba(124,92,252,0.5);">5</div>
+          </div>
+          <div class="md:w-1/2 md:pl-12 order-3 hidden md:block"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ INTERACTIVE CALCULATOR ═══════════════════════ -->
+<section id="demo" class="py-24 px-6" style="border-top:1px solid #1e1e2e;background:linear-gradient(180deg,#0a0a0f,rgba(124,92,252,0.04) 50%,#0a0a0f);">
+  <div class="max-w-3xl mx-auto">
+    <div class="text-center mb-10">
+      <p class="text-sm font-medium mb-3" style="color:#7c5cfc;">Hesapla</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold mb-3">Her ay ne kadar kaybediyorsunuz?</h2>
+      <p class="text-muted text-sm">Sektörünüzü ve aylık müşteri sayınızı seçin, gerçek rakamı görün.</p>
+    </div>
+
+    <div class="rounded-2xl p-8" style="background:#12121a;border:1px solid #1e1e2e;">
+      <!-- Sector Buttons -->
+      <div class="mb-7">
+        <p class="text-xs text-muted uppercase tracking-widest mb-3">Sektörünüz</p>
+        <div class="flex flex-wrap gap-2" id="sectorBtns">
+          <button class="sector-btn active" onclick="setSector('nail',this)">💅 Nail Studio & Protez Tırnak</button>
+          <button class="sector-btn" onclick="setSector('kufar',this)">✂️ Kuaför & Saç Stüdyosu</button>
+          <button class="sector-btn" onclick="setSector('guzellik',this)">💄 Güzellik Merkezi</button>
+          <button class="sector-btn" onclick="setSector('cilt',this)">🧴 Cilt Bakım Kliniği</button>
+          <button class="sector-btn" onclick="setSector('lazer',this)">✨ Lazer Epilasyon Merkezi</button>
+          <button class="sector-btn" onclick="setSector('spa',this)">🌿 SPA & Masaj Salonu</button>
+          <button class="sector-btn" onclick="setSector('oto',this)">🚗 Araba Yıkama & Oto Bakım</button>
+          <button class="sector-btn" onclick="setSector('veteriner',this)">🐾 Veteriner Kliniği</button>
+          <button class="sector-btn" onclick="setSector('diyetisyen',this)">🥗 Diyetisyen & Beslenme Danışmanı</button>
+        </div>
+      </div>
+
+      <!-- Slider -->
+      <div class="mb-8">
+        <div class="flex items-center justify-between mb-2">
+          <p class="text-xs text-muted uppercase tracking-widest">Aylık Müşteri Sayısı</p>
+          <span class="font-display font-bold text-lg text-light" id="leadCount">120</span>
+        </div>
+        <input type="range" min="20" max="500" value="120" step="10" id="leadSlider"
+               class="w-full" oninput="updateCalc()" />
+        <div class="flex justify-between text-xs text-muted mt-1">
+          <span>20</span><span>500+</span>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-xl p-4 text-center" style="background:#0a0a0f;border:1px solid #1e1e2e;">
+          <p class="text-xs text-muted mb-1">Kaçan Müşteri / Ay</p>
+          <p class="font-display font-bold text-2xl" style="color:#ff4d6d;" id="lostLeads">48</p>
+        </div>
+        <div class="rounded-xl p-4 text-center" style="background:#0a0a0f;border:1px solid #1e1e2e;">
+          <p class="text-xs text-muted mb-1">Kaybedilen Ciro</p>
+          <p class="font-display font-bold text-2xl" style="color:#ff4d6d;" id="lostRevenue">₺57.600</p>
+        </div>
+        <div class="rounded-xl p-4 text-center"
+             style="background:rgba(124,92,252,0.08);border:1px solid rgba(124,92,252,0.25);">
+          <p class="text-xs text-muted mb-1">Kurtarılabilir</p>
+          <p class="font-display font-bold text-2xl" style="color:#7c5cfc;" id="savedRevenue">₺46.080</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-muted mt-4 text-center">
+        * Sektör ortalaması ve geç yanıt kayıp oranlarına göre hesaplanmıştır. Gerçek rakamlar farklılık gösterebilir.
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ TESTIMONIALS ═══════════════════════ -->
+<section class="py-24 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-6xl mx-auto">
+    <div class="text-center mb-16">
+      <p class="text-sm font-medium mb-3" style="color:#7c5cfc;">Müşteri Yorumları</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold">Rakamlar konuşuyor</h2>
+    </div>
+
+    <div class="grid md:grid-cols-3 gap-6">
+      <!-- T1 — Nail Studio -->
+      <div class="rounded-2xl p-7 card-hover flex flex-col" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="flex gap-1 mb-5">
+          <svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </div>
+        <p class="text-sm leading-relaxed mb-6 flex-1" style="color:#b0b0c8;">
+          "Instagram DM'e o gün bakamadığımda müşteri çoktan başka stüdyoya geçiyordu. ReventoAI devreye girdikten sonra ilk mesaja yanıt süresi ortalama <strong style="color:#e8e8f0;">4 dakikaya</strong> düştü. İlk ayda <strong style="color:#e8e8f0;">kaçan müşteri sayısı %61 azaldı,</strong> aylık randevu sayım 23'ten 41'e çıktı."
+        </p>
+        <div class="flex items-center gap-3 pt-4" style="border-top:1px solid #1e1e2e;">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+               style="background:rgba(124,92,252,0.2);color:#a78bfa;border:1px solid rgba(124,92,252,0.3);">NA</div>
+          <div>
+            <p class="text-sm font-semibold" style="color:#e8e8f0;">Nail & Protez Tırnak Stüdyosu</p>
+            <p class="text-xs" style="color:#9090b0;">İstanbul — Beta Kullanıcısı</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- T2 — Lazer Epilasyon (featured) -->
+      <div class="rounded-2xl p-7 card-hover flex flex-col"
+           style="background:#12121a;border:1px solid rgba(124,92,252,0.35);box-shadow:0 0 30px rgba(124,92,252,0.1);">
+        <div class="flex gap-1 mb-5">
+          <svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </div>
+        <p class="text-sm leading-relaxed mb-6 flex-1" style="color:#b0b0c8;">
+          "Merkeze aylık 110–130 arası müşteri geliyordu, bunların yaklaşık 40'ı yanıtsız kalıyordu. ReventoAI ile o kayıp sıfırlandı. <strong style="color:#e8e8f0;">Randevuya dönüşüm oranımız %38 yükseldi.</strong> 30 günlük geri kazanım mesajları sayesinde seans tamamlayan müşterilerin <strong style="color:#e8e8f0;">%31'i tekrar randevu aldı</strong> — bunu hiç beklemiyordum."
+        </p>
+        <div class="flex items-center gap-3 pt-4" style="border-top:1px solid rgba(124,92,252,0.2);">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+               style="background:rgba(124,92,252,0.25);color:#c4b5fd;border:1px solid rgba(124,92,252,0.4);">LE</div>
+          <div>
+            <p class="text-sm font-semibold" style="color:#e8e8f0;">Lazer Epilasyon Merkezi</p>
+            <p class="text-xs" style="color:#9090b0;">Ankara — Beta Kullanıcısı</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- T3 — Kuaför -->
+      <div class="rounded-2xl p-7 card-hover flex flex-col" style="background:#12121a;border:1px solid #1e1e2e;">
+        <div class="flex gap-1 mb-5">
+          <svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg><svg class="w-4 h-4" fill="#7c5cfc" viewBox="0 0 20 20"><path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"/></svg>
+        </div>
+        <p class="text-sm leading-relaxed mb-6 flex-1" style="color:#b0b0c8;">
+          "2 şubem var ve WhatsApp + Instagram mesajları birbirine karışıyordu. Hafta içi tatile çıktığımda doluluk oranı düşüyordu. Şimdi sistem gece 02.00'de gelen mesajı bile yanıtlıyor, slotu uygun biçimde ayırıyor. <strong style="color:#e8e8f0;">Doluluk oranı %58'den %84'e çıktı,</strong> manuel takipe harcadığım süre haftada 6 saatin altına indi."
+        </p>
+        <div class="flex items-center gap-3 pt-4" style="border-top:1px solid #1e1e2e;">
+          <div class="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0"
+               style="background:rgba(0,212,255,0.1);color:#00d4ff;border:1px solid rgba(0,212,255,0.25);">KS</div>
+          <div>
+            <p class="text-sm font-semibold" style="color:#e8e8f0;">Kuaför & Saç Stüdyosu (2 Şube)</p>
+            <p class="text-xs" style="color:#9090b0;">İzmir — Beta Kullanıcısı</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ COMPARISON ═══════════════════════ -->
+<section id="karsilastirma" class="py-24 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-4xl mx-auto">
+    <div class="text-center mb-14">
+      <p class="text-sm font-medium mb-3" style="color:#7c5cfc;">Neden ReventoAI?</p>
+      <h2 class="font-display text-3xl md:text-4xl font-bold">Manuel sistem vs ReventoAI</h2>
+    </div>
+
+    <div class="overflow-x-auto -mx-6 px-6">
+    <div class="rounded-2xl overflow-hidden min-w-[520px]" style="border:1px solid #1e1e2e;">
+      <!-- Header -->
+      <div class="grid grid-cols-3 text-sm font-semibold"
+           style="background:#0f0f18;border-bottom:1px solid #1e1e2e;">
+        <div class="p-4 text-muted">Özellik</div>
+        <div class="p-4 text-center" style="color:#9090b0;border-left:1px solid #1e1e2e;">Manuel Sistem</div>
+        <div class="p-4 text-center"
+             style="color:#7c5cfc;border-left:1px solid #1e1e2e;background:rgba(124,92,252,0.05);">
+          ReventoAI
+        </div>
+      </div>
+
+      <!-- Rows -->
+      <div id="compRows">
+        <!-- Row template added via JS below for cleanliness, or we can do it inline -->
+      </div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ CTA ═══════════════════════ -->
+<section id="cta" class="py-28 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-3xl mx-auto text-center">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium mb-6"
+         style="background:rgba(124,92,252,0.12);border:1px solid rgba(124,92,252,0.3);color:#a78bfa;">
+      <span class="w-1.5 h-1.5 rounded-full inline-block" style="background:#7c5cfc;animation:pulse-dot 2s ease-in-out infinite;"></span>
+      Demo seansları haftalık — uygun tarihinizi seçin
+    </div>
+    <h2 class="font-display text-4xl md:text-5xl font-bold mb-4">
+      Kaybettiğiniz her müşteri <br/>geri kazanılabilir.
+    </h2>
+    <p class="text-muted text-lg mb-10 max-w-xl mx-auto">
+      Demo'da işletmenize özel akışı birlikte kuruyor, ilk müşterinin nasıl randevuya döndüğünü canlı olarak görüyorsunuz.
+    </p>
+
+    <div class="flex justify-center mb-6">
+      <a href="#" onclick="Calendly.initPopupWidget({url:'https://calendly.com/teoman-reventotr/30min'});return false;"
+         class="px-8 py-4 rounded-xl font-semibold text-base transition-all"
+         style="background:#7c5cfc;color:#fff;box-shadow:0 4px 24px rgba(124,92,252,0.4);"
+         onmouseover="this.style.background='#8b6dfc'" onmouseout="this.style.background='#7c5cfc'">
+        Ücretsiz Demo Talep Et
+      </a>
+    </div>
+    <p id="ctaMsg" class="text-sm text-muted hidden">Talebiniz alındı. En kısa sürede WhatsApp'tan dönüyoruz.</p>
+    <p class="text-xs text-muted">Kredi kartı gerektirmez. 30 dakikalık ücretsiz demo.</p>
+  </div>
+</section>
+
+<!-- ═══════════════════════ FOOTER ═══════════════════════ -->
+<footer class="py-10 px-6" style="border-top:1px solid #1e1e2e;">
+  <div class="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
+    <span class="font-display font-bold text-lg">
+      Revento<span style="color:#7c5cfc">AI</span>
+    </span>
+    <p class="text-xs text-muted">© 2025 ReventoAI. Tüm hakları saklıdır.</p>
+    <div class="flex gap-6 text-xs text-muted items-center">
+      <a href="https://www.instagram.com/revento.digital?igsh=c2U4MGg0YXpqY3M5" target="_blank" rel="noopener noreferrer" class="hover:text-light transition-colors flex items-center gap-1.5">
+        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>
+        Instagram
+      </a>
+      <a href="gizlilik.html" class="hover:text-light transition-colors">Gizlilik</a>
+      <a href="kullanim-kosullari.html" class="hover:text-light transition-colors">Kullanım Koşulları</a>
+    </div>
+  </div>
+</footer>
+
+<!-- ═══════════════════════ SCRIPTS ═══════════════════════ -->
+<script>
+  // ─── Sector data ─────────────────────────────────────────
+  const sectors = {
+    nail:       { lossRate: 0.38, avgTicket: 600  },
+    kufar:      { lossRate: 0.40, avgTicket: 450  },
+    guzellik:   { lossRate: 0.40, avgTicket: 1000 },
+    cilt:       { lossRate: 0.42, avgTicket: 1600 },
+    lazer:      { lossRate: 0.38, avgTicket: 1800 },
+    spa:        { lossRate: 0.35, avgTicket: 900  },
+    oto:        { lossRate: 0.32, avgTicket: 500  },
+    veteriner:  { lossRate: 0.36, avgTicket: 750  },
+    diyetisyen: { lossRate: 0.44, avgTicket: 1200 },
+  };
+  let currentSector = 'nail';
+
+  function setSector(key, btn) {
+    currentSector = key;
+    document.querySelectorAll('.sector-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    updateCalc();
+  }
+
+  function fmt(n) {
+    if (n >= 1000) return '₺' + (n / 1000).toFixed(0) + 'B';
+    return '₺' + n.toLocaleString('tr-TR');
+  }
+
+  function updateCalc() {
+    const leads = parseInt(document.getElementById('leadSlider').value);
+    document.getElementById('leadCount').textContent = leads;
+    const s = sectors[currentSector];
+    const lost = Math.round(leads * s.lossRate);
+    const revenue = lost * s.avgTicket;
+    const saved = Math.round(revenue * 0.8);
+    document.getElementById('lostLeads').textContent = lost;
+    document.getElementById('lostRevenue').textContent = fmt(revenue);
+    document.getElementById('savedRevenue').textContent = fmt(saved);
+  }
+
+  // ─── Comparison table ────────────────────────────────────
+  const rows = [
+    ['Müşteri takibi',            'Elle not alma / Excel',  'Otomatik, gerçek zamanlı'],
+    ['Yanıt süresi',             '3–12 saat',              '< 3 dakika (AI)'],
+    ['Randevu oluşturma',        'Telefon / DM ile manuel','Otomatik, çift tık yok'],
+    ['Slot çakışması riski',     'Yüksek',                 'Sıfır'],
+    ['Hatırlatma gönderimi',     'Unutulur / elle yapılır','Otomatik, zamanında'],
+    ['Geri kazanım',             'Yok / tesadüfi',         '30/50/75 gün otomasyonu'],
+    ['Kanal yönetimi',           'Her kanal ayrı uygulama','Tek dashboard'],
+    ['Ciro & dönüşüm raporu',    'Manuel hesaplama',       'Anlık analytics'],
+  ];
+
+  const tbody = document.getElementById('compRows');
+  rows.forEach((row, i) => {
+    const bg = i % 2 === 0 ? '#12121a' : '#0f0f18';
+    tbody.innerHTML += `
+      <div class="grid grid-cols-3 text-sm" style="background:${bg};border-bottom:1px solid #1e1e2e;">
+        <div class="p-4 text-muted font-medium">${row[0]}</div>
+        <div class="p-4 text-center" style="color:#9090b0;border-left:1px solid #1e1e2e;">
+          <span class="x-icon font-bold mr-1">✕</span>${row[1]}
+        </div>
+        <div class="p-4 text-center" style="border-left:1px solid #1e1e2e;background:rgba(124,92,252,0.04);">
+          <span class="check-icon font-bold mr-1">✓</span><span class="text-light">${row[2]}</span>
+        </div>
+      </div>`;
+  });
+
+  // ─── CTA form ────────────────────────────────────────────
+  function handleCTA(e) {
+    e.preventDefault();
+    const msg = document.getElementById('ctaMsg');
+    msg.classList.remove('hidden');
+    msg.style.color = '#7c5cfc';
+    e.target.reset();
+  }
+
+  // ─── Mock dashboard tab switching ────────────────────────
+  const mockTabIds = ['leads', 'appts', 'customers', 'lifecycle'];
+  let mockCurrentIdx = 0;
+
+  function switchMockTab(tabId) {
+    mockTabIds.forEach(t => {
+      const content = document.getElementById('mock-tab-' + t);
+      const btn = document.getElementById('mock-btn-' + t);
+      if (!content || !btn) return;
+      if (t === tabId) {
+        content.style.display = 'flex';
+        btn.style.color = '#7c5cfc';
+        btn.style.borderBottom = '2px solid #7c5cfc';
+      } else {
+        content.style.display = 'none';
+        btn.style.color = '#6b6b8a';
+        btn.style.borderBottom = '2px solid transparent';
+      }
+    });
+    mockCurrentIdx = mockTabIds.indexOf(tabId);
+  }
+
+  setInterval(() => {
+    mockCurrentIdx = (mockCurrentIdx + 1) % mockTabIds.length;
+    switchMockTab(mockTabIds[mockCurrentIdx]);
+  }, 3500);
+
+  // ─── Mobile menu ─────────────────────────────────────────
+  let mobileMenuOpen = false;
+  function toggleMobileMenu() {
+    mobileMenuOpen ? closeMobileMenu() : openMobileMenu();
+  }
+  function openMobileMenu() {
+    mobileMenuOpen = true;
+    const m = document.getElementById('mobileMenu');
+    m.style.pointerEvents = 'auto';
+    m.style.opacity = '1';
+    m.style.transform = 'translateY(0)';
+    document.getElementById('hb1').style.transform = 'translateY(8px) rotate(45deg)';
+    document.getElementById('hb2').style.opacity = '0';
+    document.getElementById('hb3').style.transform = 'translateY(-8px) rotate(-45deg)';
+  }
+  function closeMobileMenu() {
+    mobileMenuOpen = false;
+    const m = document.getElementById('mobileMenu');
+    m.style.pointerEvents = 'none';
+    m.style.opacity = '0';
+    m.style.transform = 'translateY(-8px)';
+    document.getElementById('hb1').style.transform = '';
+    document.getElementById('hb2').style.opacity = '';
+    document.getElementById('hb3').style.transform = '';
+  }
+
+  // ─── Smooth scroll ───────────────────────────────────────
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      closeMobileMenu();
+      const el = document.querySelector(a.getAttribute('href'));
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+
+  // ─── Scroll-triggered animations ─────────────────────────
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.card-hover, .flow-step').forEach(el => {
+    el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+    observer.observe(el);
+  });
+
+  // ─── THEME TOGGLE ─────────────────────────────────────────
+  function toggleTheme() {
+    const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+    const next = cur === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('revento-theme', next);
+    updateThemeBtn(next);
+  }
+  function updateThemeBtn(t) {
+    const btn = document.getElementById('theme-toggle');
+    if (!btn) return;
+    btn.innerHTML = t === 'light'
+      ? '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+      : '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
+  }
+  updateThemeBtn(document.documentElement.getAttribute('data-theme') || 'dark');
+</script>
+
+  <script src="https://assets.calendly.com/assets/external/widget.js" type="text/javascript" async></script>
+
+<!-- Login Modal -->
+<div id="login-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(10,10,15,0.85);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);"
+     onclick="if(event.target===this)closeLoginModal()">
+  <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:100%;max-width:400px;padding:0 1.5rem;">
+    <div style="background:#12121a;border:1px solid #1e1e2e;border-radius:20px;padding:2.5rem 2rem;">
+      <!-- Logo -->
+      <div style="text-align:center;margin-bottom:2rem;">
+        <span style="font-family:'Syne',sans-serif;font-weight:700;font-size:1.5rem;color:#e8e8f0;">Revento<span style="color:#7c5cfc;">AI</span></span>
+        <p style="color:#9090b0;font-size:0.875rem;margin-top:0.5rem;">Dashboard'a erişim için giriş yapın</p>
+      </div>
+      <!-- Form -->
+      <div style="display:flex;flex-direction:column;gap:1rem;">
+        <div>
+          <label style="display:block;color:#9090b0;font-size:0.8125rem;margin-bottom:0.375rem;">E-posta</label>
+          <input id="login-email" type="email" placeholder="demo@reventoai.com"
+                 style="width:100%;background:#0a0a0f;border:1px solid #1e1e2e;border-radius:10px;padding:0.75rem 1rem;color:#e8e8f0;font-size:0.9375rem;outline:none;box-sizing:border-box;"
+                 onfocus="this.style.borderColor='#7c5cfc'" onblur="this.style.borderColor='#1e1e2e'"
+                 onkeydown="if(event.key==='Enter')handleLogin()">
+        </div>
+        <div>
+          <label style="display:block;color:#9090b0;font-size:0.8125rem;margin-bottom:0.375rem;">Şifre</label>
+          <input id="login-password" type="password" placeholder="••••••••"
+                 style="width:100%;background:#0a0a0f;border:1px solid #1e1e2e;border-radius:10px;padding:0.75rem 1rem;color:#e8e8f0;font-size:0.9375rem;outline:none;box-sizing:border-box;"
+                 onfocus="this.style.borderColor='#7c5cfc'" onblur="this.style.borderColor='#1e1e2e'"
+                 onkeydown="if(event.key==='Enter')handleLogin()">
+        </div>
+        <p id="login-error" style="display:none;color:#f87171;font-size:0.8125rem;text-align:center;"></p>
+        <button onclick="handleLogin()"
+                style="width:100%;background:rgba(124,92,252,0.9);color:#fff;border:none;border-radius:10px;padding:0.875rem;font-size:0.9375rem;font-weight:600;cursor:pointer;margin-top:0.5rem;transition:background 0.2s;"
+                onmouseover="this.style.background='rgba(124,92,252,1)'"
+                onmouseout="this.style.background='rgba(124,92,252,0.9)'">
+          Giriş Yap
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openLoginModal() {
+    document.getElementById('login-modal').style.display = 'block';
+    document.getElementById('login-error').style.display = 'none';
+    document.getElementById('login-email').value = '';
+    document.getElementById('login-password').value = '';
+    setTimeout(() => document.getElementById('login-email').focus(), 50);
+    document.addEventListener('keydown', _loginEsc);
+  }
+  function closeLoginModal() {
+    document.getElementById('login-modal').style.display = 'none';
+    document.removeEventListener('keydown', _loginEsc);
+  }
+  function _loginEsc(e) { if (e.key === 'Escape') closeLoginModal(); }
+  function handleLogin() {
+    const email = document.getElementById('login-email').value.trim().toLowerCase();
+    const pass  = document.getElementById('login-password').value;
+    const err   = document.getElementById('login-error');
+    if (email === 'demo@reventoai.com' && pass === 'Revento2025') {
+      window.location.href = 'dashboard.html';
+    } else {
+      err.textContent = 'E-posta veya şifre hatalı.';
+      err.style.display = 'block';
+      document.getElementById('login-password').value = '';
+      document.getElementById('login-password').focus();
+    }
+  }
+</script>
+</body>
+</html>
