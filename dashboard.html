@@ -1115,6 +1115,7 @@ async function initData() {
 
   // Reconcile: saati geçmiş scheduled randevular → completed + otomatik müşteri geçişi
   const reconcileNow = new Date();
+  const reconciledLeadIds = new Set();
   for (const appt of state.appointments) {
     if (appt.status === 'scheduled' && new Date(appt.ends_at) < reconcileNow) {
       appt.status = 'completed';
@@ -1124,12 +1125,21 @@ async function initData() {
       const lead = state.leads.find(l => l.id === appt.lead_id);
       if (!lead) continue;
 
+      // Aynı lead bu reconcile turunda zaten işlendi
+      if (reconciledLeadIds.has(lead.id)) continue;
+
       const apptDate = appt.ends_at ? appt.ends_at.split('T')[0] : reconcileNow.toISOString().split('T')[0];
       const alreadyCustomer = state.customers.some(c =>
         (lead.phone && c.phone === lead.phone) ||
         ((lead.full_name || lead.name) && (c.full_name || c.name) === (lead.full_name || lead.name))
       );
       if (!alreadyCustomer) {
+        // DB-level kontrol — state stale olabilir (multi-tab / setInterval race condition)
+        if (lead.phone) {
+          const { data: dbCheck } = await db.from('customers').select('id').eq('phone', lead.phone).limit(1);
+          if (dbCheck && dbCheck.length > 0) { reconciledLeadIds.add(lead.id); continue; }
+        }
+        reconciledLeadIds.add(lead.id);
         db.from('customers').insert({
           name:                  lead.full_name || lead.name,
           phone:                 lead.phone || null,

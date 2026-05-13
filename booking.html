@@ -629,6 +629,20 @@ async function submitBooking() {
 
     if (apptErr) throw apptErr;
 
+    // Randevu onay WA mesajı — insert başarılı olur olmaz fire-and-forget gönder,
+    // böylece sonraki adımlardan biri hata verse bile mesaj gider.
+    fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-booking-confirm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        phone,
+        name,
+        service_name: state.service.name,
+        date_str: fmtDateFull(state.date),
+        time_str: fmtTime(state.slot.start_time)
+      })
+    }).catch(() => {});
+
     // 3. Hizmet süresi boyunca tüm kapsanan slotları blokla
     const durationMin = state.service?.duration_minutes || 60;
     const svcStart = new Date('2000-01-01T' + state.slot.start_time);
@@ -698,19 +712,6 @@ async function submitBooking() {
       `Merhaba! ${state.service.name} için ${fmtDateFull(state.date)} ${fmtTime(state.slot.start_time)} randevumu oluşturtum. Başka sorum var.`
     );
     document.getElementById('whatsappBtn').href = `https://wa.me/${WA_NUMBER}?text=${waMsg}`;
-
-    // Randevu onay WA mesajı — fire and forget
-    fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-booking-confirm', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        phone,
-        name,
-        service_name: state.service.name,
-        date_str: fmtDateFull(state.date),
-        time_str: fmtTime(state.slot.start_time)
-      })
-    }).catch(() => {});
 
     goTo(5);
 
