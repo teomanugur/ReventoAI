@@ -3,6 +3,7 @@ node_modules/
 
 # Sensitive config
 config.js
+public/config.js
 .env
 .env.local
 .env*.local
@@ -31,3 +32,6 @@ wf6_update_payload.json
 # Build artifacts
 tsconfig.tsbuildinfo
 .next/
+
+# Temporary scripts and n8n workflow backups (may contain API keys)
+.tmp/

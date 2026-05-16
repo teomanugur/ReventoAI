@@ -345,12 +345,22 @@
 
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script>
 <script>
 // ─── CONFIG ───────────────────────────────────────────────────────────────────
-const BUSINESS_ID   = '11111111-1111-1111-1111-111111111111';
-const WA_NUMBER     = '905051073307'; // İşletmenin WhatsApp numarası (ülke kodu dahil)
+// Bu sayfa /api/booking/* endpoint'lerine fetch ile bağlanır.
+// Supabase URL/anon key veya supabase-js gerekmez.
+//
+// İşletme tanımlama: URL'den slug okunur.
+//   - Yeni format: /b/[slug]?lid=...&sub=...   (önerilen)
+//   - Eski format: /booking.html?slug=demo&... (geri uyumluluk)
+//   - Hiç slug yoksa: 'demo' (fallback)
+const _pathSlug = (window.location.pathname.match(/^\/b\/([^/?#]+)/) || [])[1] || null;
+const _qsSlug   = new URLSearchParams(window.location.search).get('slug');
+const SLUG      = _pathSlug || _qsSlug || 'demo';
+
+// BUSINESS_ID artık server'dan dinamik geliyor (api/booking/init slug parametresi ile).
+let BUSINESS_ID   = null; // init() içinde set edilecek
+let WA_NUMBER     = '905051073307'; // İşletmenin WhatsApp numarası (ileride DB'den çekilecek)
 
 let SERVICES = [
   { id: 'kalici-makyaj', name: 'Kalıcı Makyaj',    icon: '💄', duration_minutes: 120 },
@@ -365,8 +375,23 @@ const _urlP           = new URLSearchParams(window.location.search);
 const LINK_LEAD_ID    = _urlP.get('lid') || null;
 const LINK_SUB_ID     = _urlP.get('sub') || null;
 
-// ─── SUPABASE ─────────────────────────────────────────────────────────────────
-const db = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+// ─── API HELPER (Next.js booking API'sine erişir, RLS-bypass) ───────────────
+// db = supabase doğrudan kullanmıyoruz artık. Tüm DB işlemleri /api/booking/* üzerinden.
+async function bookingApi(path, options = {}) {
+  const res = await fetch('/api/booking' + path, {
+    method: options.method || 'GET',
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    body: options.body ? JSON.stringify(options.body) : undefined,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(json.error || `HTTP ${res.status}`);
+    err.status = res.status;
+    err.body = json;
+    throw err;
+  }
+  return json;
+}
 
 // ─── STATE ────────────────────────────────────────────────────────────────────
 let state = {
@@ -404,34 +429,40 @@ function todayStr() {
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
 async function init() {
-  const today = todayStr();
-  const { data, error } = await db
-    .from('availability_slots')
-    .select('*')
-    .eq('business_id', BUSINESS_ID)
-    .gte('date', today)
-    .order('date')
-    .order('start_time');
+  try {
+    const qs = new URLSearchParams({ slug: SLUG });
+    if (LINK_LEAD_ID) qs.set('lead_id', LINK_LEAD_ID);
+    const data = await bookingApi('/init?' + qs.toString());
 
-  if (error) {
-    console.error('Slots fetch error:', error);
-    state.slots = [];
-    state.allSlots = [];
-  } else {
+    // Server'dan gelen business_id'yi sakla
+    if (data.business && data.business.id) {
+      BUSINESS_ID = data.business.id;
+    }
+    if (data.business && data.business.whatsapp_number) {
+      WA_NUMBER = data.business.whatsapp_number;
+    }
+
     const now = Date.now();
-    const future = (data || []).filter(s =>
+    const future = (data.slots || []).filter(s =>
       new Date(s.date + 'T' + s.start_time).getTime() > now
     );
     state.allSlots = future;
     state.slots = future.filter(s => s.status === 'available');
-  }
 
-  const { data: svcData } = await db
-    .from('services')
-    .select('*')
-    .eq('business_id', BUSINESS_ID)
-    .order('created_at');
-  if (svcData && svcData.length > 0) SERVICES = svcData;
+    if (data.services && data.services.length > 0) SERVICES = data.services;
+  } catch (e) {
+    console.error('Init error:', e);
+    state.slots = [];
+    state.allSlots = [];
+
+    // Slug bulunamadıysa kullanıcıya gösterelim
+    if (e.status === 404) {
+      const msg = document.createElement('div');
+      msg.style.cssText = 'position:fixed;top:0;left:0;right:0;background:rgba(248,113,113,0.15);border-bottom:1px solid rgba(248,113,113,0.4);color:#f87171;padding:12px;text-align:center;font-size:14px;z-index:9999;';
+      msg.textContent = 'İşletme bulunamadı (slug: "' + SLUG + '"). Lütfen doğru bağlantı kullanın.';
+      document.body.appendChild(msg);
+    }
+  }
 
   renderServices();
 }
@@ -612,25 +643,22 @@ async function submitBooking() {
   lbl.innerHTML = '<span class="loading-spinner"></span>';
 
   try {
-    // Lead upsert with channel:'booking_page' — excluded from Potansiyel Müşteriler in dashboard
-    const lead_id = await upsertLead(name, phone);
+    // Tek API çağrısı — server-side service_role transaction'ı yapar
+    const result = await bookingApi('/create', {
+      method: 'POST',
+      body: {
+        business_id: BUSINESS_ID,
+        slot_id: state.slot.id,
+        service_name: state.service.name,
+        duration_minutes: state.service?.duration_minutes || 60,
+        name,
+        phone,
+        link_lead_id: LINK_LEAD_ID,
+        link_subscriber_id: LINK_SUB_ID,
+      },
+    });
 
-    // Create appointment
-    const { data: apptData, error: apptErr } = await db
-      .from('appointments')
-      .insert({
-        lead_id:  lead_id,
-        slot_id:  state.slot.id,
-        service:  state.service.name,
-        status:   'scheduled',
-      })
-      .select()
-      .single();
-
-    if (apptErr) throw apptErr;
-
-    // Randevu onay WA mesajı — insert başarılı olur olmaz fire-and-forget gönder,
-    // böylece sonraki adımlardan biri hata verse bile mesaj gider.
+    // Randevu onay WA mesajı — fire-and-forget
     fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-booking-confirm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -643,67 +671,7 @@ async function submitBooking() {
       })
     }).catch(() => {});
 
-    // 3. Hizmet süresi boyunca tüm kapsanan slotları blokla
-    const durationMin = state.service?.duration_minutes || 60;
-    const svcStart = new Date('2000-01-01T' + state.slot.start_time);
-    const svcEnd   = new Date(svcStart.getTime() + durationMin * 60000);
-    const endTimeStr = svcEnd.toTimeString().substring(0, 8);
-    await db
-      .from('availability_slots')
-      .update({ status: 'booked', appointment_id: apptData.id })
-      .eq('business_id', BUSINESS_ID)
-      .eq('date', state.slot.date)
-      .eq('status', 'available')
-      .gte('start_time', state.slot.start_time)
-      .lt('start_time', endTimeStr);
-
-    // Update agent_sessions if came from DM link
-    if (LINK_SUB_ID && apptData?.id) {
-      await db.from('agent_sessions')
-        .update({ appointment_id: apptData.id, updated_at: new Date().toISOString() })
-        .eq('subscriber_id', LINK_SUB_ID);
-    }
-
-    // Rebook: müşteri tablosunu güncelle (sayaç + tarih sıfırlama)
-    if (LINK_LEAD_ID) {
-      const { data: leadData } = await db.from('leads').select('name,phone').eq('id', LINK_LEAD_ID).single();
-      if (leadData && leadData.phone) {
-        const { data: existing } = await db.from('customers')
-          .select('id,appointment_count').eq('phone', leadData.phone).eq('business_id', BUSINESS_ID).limit(1);
-        if (existing && existing.length > 0) {
-          const newCount = (existing[0].appointment_count || 1) + 1;
-          await db.from('customers').update({
-            last_appointment_date: state.slot.date,
-            last_service_name: state.service.name,
-            rebooked: true,
-            rebooked_at: new Date().toISOString(),
-            appointment_count: newCount,
-          }).eq('id', existing[0].id);
-        }
-      }
-    }
-
-    // Customers tablosuna phone yaz — WF5 lifecycle mesajları için gerekli
-    try {
-      const { data: existCust } = await db.from('customers')
-        .select('id').eq('lead_id', lead_id).limit(1);
-      if (existCust && existCust.length > 0) {
-        await db.from('customers').update({ phone }).eq('id', existCust[0].id);
-      } else {
-        await db.from('customers').insert({
-          business_id:          BUSINESS_ID,
-          lead_id,
-          name,
-          phone,
-          last_appointment_date: state.slot.date,
-          last_service_name:    state.service.name,
-          lifecycle_status:     'active',
-          appointment_count:    1,
-        });
-      }
-    } catch(e) {}
-
-    // 4. Show success
+    // Show success
     document.getElementById('successService').textContent = state.service.name;
     document.getElementById('successDate').textContent    = fmtDateFull(state.date);
     document.getElementById('successTime').textContent    = fmtTime(state.slot.start_time);
@@ -717,7 +685,7 @@ async function submitBooking() {
 
   } catch (err) {
     console.error('Booking error:', err);
-    const msg = err?.message || err?.details || JSON.stringify(err) || 'Bilinmeyen hata';
+    const msg = err?.message || err?.body?.error || 'Bilinmeyen hata';
     showError('Hata: ' + msg);
     btn.disabled = false;
     lbl.textContent = 'Randevu Oluştur';
@@ -730,48 +698,6 @@ function normalizePhone(p) {
   if (p.startsWith('90')) return p;
   if (p.startsWith('0'))  return '9' + p;
   return '90' + p;
-}
-
-async function upsertLead(name, phone) {
-  phone = normalizePhone(phone);
-
-  if (LINK_LEAD_ID) {
-    await db.from('leads')
-      .update({ name, phone, service_interest: state.service.name, lead_status: 'appointment_created' })
-      .eq('id', LINK_LEAD_ID);
-    return LINK_LEAD_ID;
-  }
-
-  const { data: existing } = await db
-    .from('leads')
-    .select('id')
-    .eq('phone', phone)
-    .eq('business_id', BUSINESS_ID)
-    .limit(1);
-
-  if (existing && existing.length > 0) {
-    await db.from('leads')
-      .update({ name, service_interest: state.service.name, lead_status: 'appointment_created' })
-      .eq('id', existing[0].id);
-    return existing[0].id;
-  }
-
-  const { data: newLead, error } = await db
-    .from('leads')
-    .insert({
-      business_id:      BUSINESS_ID,
-      name,
-      phone,
-      channel:          'booking_page',
-      service_interest: state.service.name,
-      lead_status:      'appointment_created',
-      last_message:     `Randevu talebi: ${state.service.name}`,
-    })
-    .select('id')
-    .single();
-
-  if (error) throw error;
-  return newLead.id;
 }
 
 function showError(msg) {
@@ -836,50 +762,24 @@ async function lookupAppointments() {
   lbl.innerHTML = '<span class="loading-spinner"></span>';
 
   try {
-    const variants = phoneVariants(phone);
+    const qs = new URLSearchParams({ business_id: BUSINESS_ID, phone });
+    const data = await bookingApi('/my-appointments?' + qs.toString());
 
-    const { data: leads } = await db.from('leads')
-      .select('id,name,phone')
-      .eq('business_id', BUSINESS_ID)
-      .in('phone', variants);
-
-    if (!leads || leads.length === 0) {
-      errEl.textContent = 'Bu telefon numarasına ait randevu bulunamadı.';
+    if (!data.appointments || data.appointments.length === 0) {
+      errEl.textContent = data.lead_name
+        ? 'Henüz randevunuz bulunmuyor.'
+        : 'Bu telefon numarasına ait randevu bulunamadı.';
       errEl.classList.remove('hidden');
       btn.disabled = false;
       lbl.textContent = 'Randevularımı Göster';
       return;
     }
-
-    const leadIds = leads.map(l => l.id);
-    const { data: appts } = await db.from('appointments')
-      .select('id,service,status,slot_id,created_at')
-      .in('lead_id', leadIds)
-      .order('created_at', { ascending: false });
-
-    if (!appts || appts.length === 0) {
-      errEl.textContent = 'Henüz randevunuz bulunmuyor.';
-      errEl.classList.remove('hidden');
-      btn.disabled = false;
-      lbl.textContent = 'Randevularımı Göster';
-      return;
-    }
-
-    const slotIds = [...new Set(appts.map(a => a.slot_id).filter(Boolean))];
-    const { data: slots } = await db.from('availability_slots')
-      .select('id,date,start_time')
-      .in('id', slotIds);
-
-    const slotMap = {};
-    (slots || []).forEach(s => { slotMap[s.id] = s; });
-
-    const enriched = appts.map(a => ({ ...a, slot: slotMap[a.slot_id] || null }));
 
     const nameInput = document.getElementById('mineNameInput').value.trim();
-    document.getElementById('mineCustomerName').textContent = nameInput || leads[0].name || 'Müşteri';
+    document.getElementById('mineCustomerName').textContent = nameInput || data.lead_name || 'Müşteri';
     document.getElementById('mineCustomerPhone').textContent = phone;
-    state.myAppointments = enriched;
-    renderAppointments(enriched);
+    state.myAppointments = data.appointments;
+    renderAppointments(data.appointments);
 
     document.getElementById('mineLookup').classList.add('hidden');
     document.getElementById('mineResults').classList.remove('hidden');
@@ -965,22 +865,21 @@ async function cancelAppointment(apptId) {
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
 
   try {
-    await db.from('appointments')
-      .update({ status: 'cancelled_by_customer' })
-      .eq('id', apptId);
+    const result = await bookingApi('/cancel', {
+      method: 'POST',
+      body: { appointment_id: apptId, business_id: BUSINESS_ID },
+    });
 
-    await db.from('availability_slots')
-      .update({ status: 'available', appointment_id: null })
-      .eq('appointment_id', apptId);
-
-    // Trigger waitlist notifier — fire and forget
-    const wlAppt = state.myAppointments.find(a => a.id === apptId);
-    if (wlAppt?.slot_id) {
-      const slotDate = wlAppt.starts_at ? wlAppt.starts_at.split('T')[0] : null;
+    // Waitlist notifier (fire and forget)
+    if (result.slot_id) {
       fetch('https://n8n.srv1617309.hstgr.cloud/webhook/reventoai-waitlist-check', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ slot_id: wlAppt.slot_id, service_name: wlAppt.service, slot_date: slotDate })
+        body: JSON.stringify({
+          slot_id: result.slot_id,
+          service_name: result.service,
+          slot_date: result.slot_date,
+        }),
       }).catch(() => {});
     }
 
@@ -1040,24 +939,17 @@ async function submitWaitlist() {
   lbl.innerHTML = '<span class="loading-spinner"></span>';
 
   try {
-    let lead_id = null;
-    if (LINK_LEAD_ID) {
-      lead_id = LINK_LEAD_ID;
-      await db.from('leads').update({ phone: normalizePhone(phone) }).eq('id', LINK_LEAD_ID);
-    } else {
-      const variants = phoneVariants(phone);
-      const { data: leads } = await db.from('leads')
-        .select('id')
-        .eq('business_id', BUSINESS_ID)
-        .in('phone', variants)
-        .limit(1);
-      if (leads && leads.length > 0) lead_id = leads[0].id;
-    }
-
-    const entry = { service_name: state.service?.name || 'Genel', channel: 'web', status: 'waiting', preferred_date: state.waitlistDate || null };
-    if (lead_id) entry.lead_id = lead_id;
-
-    await db.from('waitlist').insert(entry);
+    await bookingApi('/waitlist', {
+      method: 'POST',
+      body: {
+        business_id: BUSINESS_ID,
+        phone,
+        service_name: state.service?.name || 'Genel',
+        preferred_date: state.waitlistDate || null,
+        link_lead_id: LINK_LEAD_ID,
+        link_subscriber_id: LINK_SUB_ID,
+      },
+    });
 
     document.getElementById('waitlistPanel').innerHTML = `
       <div class="text-center py-6">

@@ -369,6 +369,21 @@
     </div>
   </nav>
 
+  <div class="px-4 pt-3 pb-3">
+    <div class="rounded-xl p-3 text-xs" style="background:rgba(124,92,252,0.04);border:1px solid rgba(124,92,252,0.18);">
+      <div id="user-email" style="color:#a78bfa;font-weight:600;margin-bottom:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">—</div>
+      <button onclick="logout()"
+              style="width:100%;padding:6px 8px;border-radius:8px;background:rgba(239,68,68,0.1);color:#f87171;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px;transition:background 0.2s;"
+              onmouseover="this.style.background='rgba(239,68,68,0.2)'"
+              onmouseout="this.style.background='rgba(239,68,68,0.1)'">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
+        </svg>
+        Çıkış Yap
+      </button>
+    </div>
+  </div>
+
   <div class="px-4 pb-5">
     <div class="rounded-xl p-3 text-xs" style="background:linear-gradient(135deg,rgba(124,92,252,0.08),rgba(0,212,255,0.04));border:1px solid rgba(124,92,252,0.18);">
       <div class="flex items-center gap-1.5 mb-1.5">
@@ -770,11 +785,114 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
 <script>
-// ─── SUPABASE CLIENT ────────────────────────────────────────────
+(async function dashboardMain() {
+// ─── AUTH GUARD + SUPABASE CLIENT (Next.js cookie session uyumlu) ──
 const SUPABASE_URL      = window.SUPABASE_URL;
 const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY;
-const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-const BUSINESS_ID = '11111111-1111-1111-1111-111111111111';
+
+// Cookie storage adapter — Next.js @supabase/ssr cookie'lerini okur/yazar
+// @supabase/ssr cookie'leri "base64-" prefix ile ve gerekirse .0/.1/.2 olarak chunk halinde yazar
+function b64Decode(str) {
+  // UTF-8 güvenli base64 decode
+  return decodeURIComponent(escape(atob(str)));
+}
+function b64Encode(str) {
+  return btoa(unescape(encodeURIComponent(str)));
+}
+const cookieStorage = {
+  getItem(key) {
+    const all = document.cookie.split('; ');
+
+    // 1) Tek cookie dene
+    const single = all.find(c => c.startsWith(key + '='));
+    if (single) {
+      let v = decodeURIComponent(single.substring(key.length + 1));
+      if (v.startsWith('base64-')) {
+        try { v = b64Decode(v.substring(7)); } catch (e) { console.error('[Auth] base64 decode fail:', e); return null; }
+      }
+      return v;
+    }
+
+    // 2) Chunked cookie dene: key.0, key.1, ...
+    const chunks = [];
+    for (let i = 0; i < 20; i++) {
+      const chunkKey = `${key}.${i}`;
+      const chunk = all.find(c => c.startsWith(chunkKey + '='));
+      if (!chunk) break;
+      let cv = decodeURIComponent(chunk.substring(chunkKey.length + 1));
+      if (cv.startsWith('base64-')) cv = cv.substring(7);
+      chunks.push(cv);
+    }
+    if (chunks.length === 0) return null;
+    const joined = chunks.join('');
+    try { return b64Decode(joined); } catch { return joined; }
+  },
+  setItem(key, value) {
+    const maxAge = 60 * 60 * 24 * 365;
+    const encoded = 'base64-' + b64Encode(value);
+    document.cookie = `${key}=${encodeURIComponent(encoded)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+  },
+  removeItem(key) {
+    document.cookie = `${key}=; path=/; max-age=0`;
+    for (let i = 0; i < 20; i++) {
+      document.cookie = `${key}.${i}=; path=/; max-age=0`;
+    }
+  }
+};
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    storage: cookieStorage,
+    autoRefreshToken: true,
+    persistSession: true,
+    detectSessionInUrl: false,
+  }
+});
+
+const { data: { session } } = await db.auth.getSession();
+if (!session) {
+  window.location.href = '/login';
+  return;
+}
+
+const { data: profile, error: profileError } = await db
+  .from('profiles')
+  .select('*, businesses(*)')
+  .eq('id', session.user.id)
+  .single();
+
+if (profileError || !profile || !profile.business_id) {
+  console.error('Profile yüklenemedi:', profileError);
+  window.location.href = '/login';
+  return;
+}
+
+window.__supabase = db;
+window.__user = session.user;
+window.__profile = profile;
+window.__businessId = profile.business_id;
+
+const BUSINESS_ID = profile.business_id;
+console.log('[Auth] OK', { user: session.user.email, business: profile?.businesses?.name, businessId: BUSINESS_ID });
+
+// Sidebar'daki kullanıcı email'ini göster
+const _emailEl = document.getElementById('user-email');
+if (_emailEl) _emailEl.textContent = session.user.email || '—';
+
+// Logout fonksiyonu
+async function logout() {
+  try {
+    await db.auth.signOut();
+  } catch (e) {
+    console.error('[Logout]', e);
+  }
+  // Cookie storage'daki session'ı da temizle
+  document.cookie = `sb-bcdyjapthmxvamxohbkm-auth-token=; path=/; max-age=0`;
+  for (let i = 0; i < 20; i++) {
+    document.cookie = `sb-bcdyjapthmxvamxohbkm-auth-token.${i}=; path=/; max-age=0`;
+  }
+  window.location.href = '/login';
+}
 
 // ─── STATE (Supabase-ready schema) ──────────────────────────────
 
@@ -1507,7 +1625,7 @@ function simulateLead() {
 
   state.leads.unshift(newLead);
   db.from('leads').insert({
-    business_id:      '11111111-1111-1111-1111-111111111111',
+    business_id:      BUSINESS_ID,
     name:             newLead.full_name,
     phone:            newLead.phone,
     channel:          newLead.source_platform,
@@ -2707,6 +2825,20 @@ function updateThemeBtn(t) {
     : '<svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
 }
 
+// ─── HTML inline handler'lar için window'a expose et ─────────────
+Object.assign(window, {
+  showPage, manualRefresh, toggleTheme, simulateLead,
+  openAddSlotModal, setApptFilter, openAddCustomerModal,
+  closeTimeline, closeModalOverlay, confirmBooking,
+  shiftSlotWeek, confirmAddSlot, confirmAddCustomer,
+  openTimeline, openBookingModal, closeSlot, reopenSlot,
+  cancelAppointment, markNoShow, saveLifecycleSettings,
+  openPaymentModal, saveSettings, openAddServiceModal,
+  updateServicePrice, deleteService,
+  updateSlotTypeUI, updateSlotPreview, toggleDaySchedule,
+  logout,
+});
+
 // ─── INIT ────────────────────────────────────────────────────────
 (async () => {
   updateThemeBtn(document.documentElement.getAttribute('data-theme') || 'dark');
@@ -2717,6 +2849,9 @@ function updateThemeBtn(t) {
   showToast('Supabase verileri yüklendi');
   setInterval(async () => { await initData(); refreshDashboard(); }, 60000);
 })();
+
+// ─── dashboardMain async IIFE end ───
+})().catch(e => console.error('[Dashboard] Init error:', e));
 </script>
 </body>
 </html>
