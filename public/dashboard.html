@@ -783,12 +783,13 @@
 
 <!-- ═══ SCRIPT ═══════════════════════════════════════════════ -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-<script src="config.js"></script>
 <script>
 (async function dashboardMain() {
 // ─── AUTH GUARD + SUPABASE CLIENT (Next.js cookie session uyumlu) ──
-const SUPABASE_URL      = window.SUPABASE_URL;
-const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY;
+// NOT: Anon key public olmak için tasarlanmıştır. RLS politikaları sayesinde
+// kimse başkasının verisine ulaşamaz (her sorgu user_business_id() ile filtrelenir).
+const SUPABASE_URL      = 'https://bcdyjapthmxvamxohbkm.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJjZHlqYXB0aG14dmFteG9oYmttIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzcwMzc3OTYsImV4cCI6MjA5MjYxMzc5Nn0.qVGIP44ltbBcfWkpB8X0kWyoqhOQ34DPp2eRRD62JB4';
 
 // Cookie storage adapter — Next.js @supabase/ssr cookie'lerini okur/yazar
 // @supabase/ssr cookie'leri "base64-" prefix ile ve gerekirse .0/.1/.2 olarak chunk halinde yazar
@@ -2709,9 +2710,6 @@ function showPage(page) {
 async function renderWaitlist() {
   const container = document.getElementById('waitlist-content');
   container.innerHTML = '<p class="text-muted text-sm p-4">Yükleniyor...</p>';
-
-  const SUPA = window.SUPABASE_URL;
-  const KEY  = window.SUPABASE_ANON_KEY;
 
   const { data, error } = await db
     .from('waitlist')

@@ -2,8 +2,8 @@
 node_modules/
 
 # Sensitive config
-config.js
-public/config.js
+# NOT: config.js'i artık kullanmıyoruz (anon key dashboard.html'e inline yazıldı).
+# Anon key public olabilir (RLS koruyor) — service_role asla repoya gitmemeli.
 .env
 .env.local
 .env*.local
