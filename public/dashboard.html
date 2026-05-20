@@ -1169,8 +1169,11 @@ async function initData() {
         ...a,
         appointment_status: a.status || 'scheduled',
         service_name:       a.service_name || a.service || '—',
-        starts_at: slot ? slot.starts_at : (a.starts_at || a.created_at),
-        ends_at:   slot ? slot.ends_at   : (a.ends_at   || a.created_at),
+        // Slot bulunamazsa starts_at/ends_at undefined kalır — created_at'e ASLA
+        // düşme. created_at randevunun oluşturulma zamanı, gerçekleşme zamanı değil;
+        // ona düşmek geçmişte oluşturulmuş gelecek randevuları "geçmiş" gösterir.
+        starts_at: slot ? slot.starts_at : undefined,
+        ends_at:   slot ? slot.ends_at   : undefined,
       };
     });
   } else if (apptsRes.status === 'fulfilled' && apptsRes.value.error)
@@ -1238,7 +1241,9 @@ async function initData() {
   const reconcileNow = new Date();
   const reconciledLeadIds = new Set();
   for (const appt of state.appointments) {
-    if (appt.status === 'scheduled' && new Date(appt.ends_at) < reconcileNow) {
+    // ends_at yoksa (slot yüklenememiş) randevuya DOKUNMA — gerçek saati bilinmeden
+    // "geçti" deyip kapatmak yanlış veri yazar.
+    if (appt.status === 'scheduled' && appt.ends_at && new Date(appt.ends_at) < reconcileNow) {
       appt.status = 'completed';
       db.from('appointments').update({ status: 'completed' }).eq('id', appt.id)
         .then(({ error }) => { if (error) console.error('[reconcile complete appt]', error); });
