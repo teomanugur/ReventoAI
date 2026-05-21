@@ -1273,14 +1273,21 @@ async function initData() {
         if (dbCheck && dbCheck.length > 0) { reconciledLeadIds.add(lead.id); continue; }
       }
       reconciledLeadIds.add(lead.id);
-      db.from('customers').insert({
-        name:                  lead.full_name || lead.name,
-        phone:                 lead.phone || null,
-        last_appointment_date: apptDate,
-      }).select().then(({ data, error }) => {
-        if (error) { console.error('[reconcile new customer]', error); return; }
-        if (data && data[0]) {
-          const row = data[0];
+      // Müşteri ekleme service_role'lü API ucundan yapılır — RLS güvenle aşılır.
+      // (Doğrudan insert RLS politikası nedeniyle engelleniyor.)
+      fetch('/api/customers/ensure', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          business_id:           BUSINESS_ID,
+          name:                  lead.full_name || lead.name,
+          phone:                 lead.phone || null,
+          last_appointment_date: apptDate,
+        }),
+      }).then(r => r.json()).then(res => {
+        if (!res || !res.success) { console.error('[reconcile ensure customer]', res); return; }
+        if (res.created && res.customer) {
+          const row = res.customer;
           state.customers.unshift({
             ...row,
             full_name:          row.name,
@@ -1296,7 +1303,7 @@ async function initData() {
             },
           });
         }
-      });
+      }).catch(e => console.error('[reconcile ensure customer]', e));
     }
   }
 
