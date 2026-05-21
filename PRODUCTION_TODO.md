@@ -82,3 +82,21 @@ RLS sonrası bozuk durumda. İki seçenek:
 - dashboard.html'i Next.js component'lerine migrate et (parça parça)
 - Slug değiştirme imkanı (settings sayfası)
 - Premium subdomain'ler (`berber-ahmet.reventoai.com`)
+
+### Lead kanalını mesajla güncelleme (WF1)
+
+**İstenirse yapılacak:** Şu an bir lead'in `channel` değeri ilk geldiği kanaldır,
+sonradan değişmez. WF1 "Update lead" düğümü mevcut lead'i güncellerken `channel`
+alanına dokunmuyor.
+
+**Sonuç:** Booking formundan gelmiş (`channel='booking_page'`) bir kişi sonradan
+WhatsApp/Instagram'dan yazsa bile kanalı `booking_page` kalır → dashboard onu
+Potansiyel Müşteriler'de gizlemeye devam eder.
+
+**Şu an bu KASITLI** — kullanıcı "formdan direkt randevu alanlar Potansiyel
+Müşteriler'de görünmesin" istiyor (2026-05-21). Bu yüzden düzeltme ertelendi.
+
+**İleride "form müşterisi sonra WhatsApp'tan yazınca da görünsün" istenirse:**
+WF1 (`SlVsXEEayiJefMte`) → "Update lead" düğümüne `channel` alanı eklenir:
+`fieldId: channel, fieldValue: ={{$json.source_platform}}`. WF6 `source_platform`'u
+her zaman dolu gönderiyor, boş kalma riski yok.
