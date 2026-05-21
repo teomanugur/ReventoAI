@@ -1237,60 +1237,66 @@ async function initData() {
     }
   });
 
-  // Reconcile: saati geçmiş scheduled randevular → completed + otomatik müşteri geçişi
+  // Reconcile: (1) saati geçmiş scheduled randevular → completed,
+  // (2) completed olan her randevu için müşteri kaydını garanti et.
+  // Müşteri ekleme artık yalnızca "yeni tamamlanma anına" bağlı değil — geçmişte
+  // herhangi bir sebeple eklenememiş müşteriler sonraki açılışta telafi edilir.
   const reconcileNow = new Date();
   const reconciledLeadIds = new Set();
   for (const appt of state.appointments) {
-    // ends_at yoksa (slot yüklenememiş) randevuya DOKUNMA — gerçek saati bilinmeden
-    // "geçti" deyip kapatmak yanlış veri yazar.
+    // 1) Saati geçmiş 'scheduled' randevu → 'completed'.
+    //    ends_at yoksa (slot yüklenememiş) DOKUNMA — gerçek saati bilinmeden kapatmak yanlış.
     if (appt.status === 'scheduled' && appt.ends_at && new Date(appt.ends_at) < reconcileNow) {
       appt.status = 'completed';
       db.from('appointments').update({ status: 'completed' }).eq('id', appt.id)
         .then(({ error }) => { if (error) console.error('[reconcile complete appt]', error); });
+    }
 
-      const lead = state.leads.find(l => l.id === appt.lead_id);
-      if (!lead) continue;
+    // 2) 'completed' randevu için müşteri kaydını garanti et (telafi dahil).
+    if (appt.status !== 'completed') continue;
 
-      // Aynı lead bu reconcile turunda zaten işlendi
-      if (reconciledLeadIds.has(lead.id)) continue;
+    const lead = state.leads.find(l => l.id === appt.lead_id);
+    if (!lead) continue;
 
-      const apptDate = appt.ends_at ? appt.ends_at.split('T')[0] : reconcileNow.toISOString().split('T')[0];
-      const alreadyCustomer = state.customers.some(c =>
-        (lead.phone && c.phone === lead.phone) ||
-        ((lead.full_name || lead.name) && (c.full_name || c.name) === (lead.full_name || lead.name))
-      );
-      if (!alreadyCustomer) {
-        // DB-level kontrol — state stale olabilir (multi-tab / setInterval race condition)
-        if (lead.phone) {
-          const { data: dbCheck } = await db.from('customers').select('id').eq('phone', lead.phone).limit(1);
-          if (dbCheck && dbCheck.length > 0) { reconciledLeadIds.add(lead.id); continue; }
-        }
-        reconciledLeadIds.add(lead.id);
-        db.from('customers').insert({
-          name:                  lead.full_name || lead.name,
-          phone:                 lead.phone || null,
-          last_appointment_date: apptDate,
-        }).select().then(({ data, error }) => {
-          if (error) { console.error('[reconcile new customer]', error); return; }
-          if (data && data[0]) {
-            const row = data[0];
-            state.customers.unshift({
-              ...row,
-              full_name:          row.name,
-              source_platform:    lead.source_platform || 'whatsapp',
-              last_service_name:  appt.service_name || appt.service || '—',
-              rebooked:           false,
-              rebooked_at:        null,
-              last_appointment_at: apptDate + 'T00:00:00',
-              lifecycle_events: {
-                day30: { status: 'pending', sent_at: null },
-                day50: { status: 'pending', sent_at: null },
-                day75: { status: 'pending', sent_at: null },
-              },
-            });
-          }
-        });
+    // Aynı lead bu reconcile turunda zaten işlendi
+    if (reconciledLeadIds.has(lead.id)) continue;
+
+    const apptDate = appt.ends_at ? appt.ends_at.split('T')[0] : reconcileNow.toISOString().split('T')[0];
+    const alreadyCustomer = state.customers.some(c =>
+      (lead.phone && c.phone === lead.phone) ||
+      ((lead.full_name || lead.name) && (c.full_name || c.name) === (lead.full_name || lead.name))
+    );
+    if (!alreadyCustomer) {
+      // DB-level kontrol — state stale olabilir (multi-tab / setInterval race condition)
+      if (lead.phone) {
+        const { data: dbCheck } = await db.from('customers').select('id').eq('phone', lead.phone).limit(1);
+        if (dbCheck && dbCheck.length > 0) { reconciledLeadIds.add(lead.id); continue; }
       }
+      reconciledLeadIds.add(lead.id);
+      db.from('customers').insert({
+        name:                  lead.full_name || lead.name,
+        phone:                 lead.phone || null,
+        last_appointment_date: apptDate,
+      }).select().then(({ data, error }) => {
+        if (error) { console.error('[reconcile new customer]', error); return; }
+        if (data && data[0]) {
+          const row = data[0];
+          state.customers.unshift({
+            ...row,
+            full_name:          row.name,
+            source_platform:    lead.source_platform || 'whatsapp',
+            last_service_name:  appt.service_name || appt.service || '—',
+            rebooked:           false,
+            rebooked_at:        null,
+            last_appointment_at: apptDate + 'T00:00:00',
+            lifecycle_events: {
+              day30: { status: 'pending', sent_at: null },
+              day50: { status: 'pending', sent_at: null },
+              day75: { status: 'pending', sent_at: null },
+            },
+          });
+        }
+      });
     }
   }
 
