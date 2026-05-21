@@ -52,29 +52,6 @@ RLS sonrası bozuk durumda. İki seçenek:
 
 ---
 
-### Booking_page rebook bug (API customer upsert)
-
-**Sorun:** `/api/booking/create` route'undaki customer upsert kısmı schema mismatch
-nedeniyle sessizce başarısız oluyor. Aynı telefon numarasıyla 2. randevu booking
-form üzerinden yapılırsa `customers.appointment_count`, `rebooked`, `rebooked_at`,
-`last_appointment_date` güncellenmiyor → lifecycle sayacı sıfırlanmıyor, dashboard'da
-"yeni randevu oluşturdu" badge çıkmıyor.
-
-**Etki:** Sadece booking_page üzerinden rebook eden müşteriler. Bot (WhatsApp/Instagram)
-akışı WF3 üzerinden çalışıyor, etkilenmiyor.
-
-**Fix:** `app/api/booking/create/route.ts` lines 199-258:
-- `lead_id` ile customer arama satırını kaldır (schema'da yok)
-- Yeni customer INSERT branch'ını kaldır (dashboard reconcile yapıyor zaten)
-- Mevcut customer UPDATE'ten `last_service_name`, `lifecycle_status` çıkar
-- Sadece schema'da olan kolonlar: `name, phone, last_appointment_date,
-  appointment_count, rebooked, rebooked_at, business_id`
-
-**Test:** `.tmp/test18-rebook.mjs` ile fix sonrası doğrula. Fix öncesi sonuç:
-appointment_count=1, rebooked=false. Fix sonrası: appointment_count=2, rebooked=true.
-
----
-
 ## 🟡 Önemli — Production sonrası ilk hafta
 
 ### 6. Şifre sıfırlama akışı

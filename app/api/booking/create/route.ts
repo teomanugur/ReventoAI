@@ -195,66 +195,33 @@ export async function POST(request: NextRequest) {
       .eq('subscriber_id', link_subscriber_id);
   }
 
-  // 5) Customer upsert
+  // 5) Customer rebook tracking
+  //    Sadece MEVCUT müşteri varsa sayacı artırır (booking anında — bot akışıyla aynı).
+  //    Yeni müşteri ekleme burada YAPILMAZ: ilk müşteri kaydı, randevu gerçekleştikten
+  //    sonra dashboard reconcile tarafından oluşturulur (no-show riski tasarımı).
+  //    Sadece customers tablosunda gerçekten var olan kolonlar güncellenir.
   try {
-    // Önce lead_id ile bak
-    const { data: existCust } = await supabase
+    const { data: byPhone } = await supabase
       .from('customers')
       .select('id, appointment_count')
-      .eq('lead_id', lead_id)
+      .eq('phone', phone)
+      .eq('business_id', business_id)
       .limit(1);
 
-    if (existCust && existCust.length > 0) {
-      // Rebook tracking
-      const newCount = (existCust[0].appointment_count || 1) + 1;
+    if (byPhone && byPhone.length > 0) {
+      const newCount = (byPhone[0].appointment_count || 1) + 1;
       await supabase
         .from('customers')
         .update({
-          phone,
           last_appointment_date: slot.date,
-          last_service_name: service_name,
-          rebooked: newCount > 1,
-          rebooked_at: newCount > 1 ? new Date().toISOString() : undefined,
+          rebooked: true,
+          rebooked_at: new Date().toISOString(),
           appointment_count: newCount,
         })
-        .eq('id', existCust[0].id);
-    } else {
-      // Telefonla mevcut müşteri var mı?
-      const { data: byPhone } = await supabase
-        .from('customers')
-        .select('id, appointment_count')
-        .eq('phone', phone)
-        .eq('business_id', business_id)
-        .limit(1);
-
-      if (byPhone && byPhone.length > 0) {
-        const newCount = (byPhone[0].appointment_count || 1) + 1;
-        await supabase
-          .from('customers')
-          .update({
-            last_appointment_date: slot.date,
-            last_service_name: service_name,
-            rebooked: true,
-            rebooked_at: new Date().toISOString(),
-            appointment_count: newCount,
-          })
-          .eq('id', byPhone[0].id);
-      } else {
-        // Yeni müşteri
-        await supabase.from('customers').insert({
-          business_id,
-          lead_id,
-          name,
-          phone,
-          last_appointment_date: slot.date,
-          last_service_name: service_name,
-          lifecycle_status: 'active',
-          appointment_count: 1,
-        });
-      }
+        .eq('id', byPhone[0].id);
     }
   } catch (e) {
-    console.error('[booking/create] customer upsert error (non-fatal):', e);
+    console.error('[booking/create] customer rebook error (non-fatal):', e);
   }
 
   return NextResponse.json({
